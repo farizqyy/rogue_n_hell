@@ -149,7 +149,13 @@ void testAllCorruptDoesNotHang() {
   CHECK(secondsSince(t0) < 1.0);
   std::this_thread::sleep_for(1000ms);
   // Tidak boleh berputar terus membuka berkas rusak (CPU hampir nol).
+  // std::clock() di Windows mengukur wall time, bukan CPU time, sehingga
+  // pemeriksaan ini hanya bermakna di POSIX.
+#ifndef _WIN32
   CHECK(static_cast<double>(std::clock() - cpu0) / CLOCKS_PER_SEC < 0.3);
+#else
+  (void)cpu0;
+#endif
   CHECK(p.nowPlaying().empty());
   const auto t1 = Clock::now();
   p.stop();

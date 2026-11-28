@@ -53,10 +53,13 @@ inline void fail(const char* file, int line, const std::string& message) {
     }                                                                    \
   } while (0)
 
+// Salin nilai, bukan mengikat referensi: operand seperti
+// `optional.value()` atau `factory.create(...)->name()` menghasilkan
+// temporary yang hancur sebelum perbandingan bila direferensikan.
 #define CHECK_EQ(a, b)                                                   \
   do {                                                                   \
-    const auto& check_a_ = (a);                                          \
-    const auto& check_b_ = (b);                                          \
+    const auto check_a_ = (a);                                           \
+    const auto check_b_ = (b);                                           \
     if (check_a_ == check_b_) {                                          \
       check_detail::pass();                                              \
     } else {                                                             \

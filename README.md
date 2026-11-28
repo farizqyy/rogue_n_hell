@@ -118,7 +118,7 @@ Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) menjalankan matr
 | Runner | Build | Tes |
 |---|---|---|
 | `ubuntu-latest` | `cmake --build build --config Release -j4` | `xvfb-run -a ctest --test-dir build --output-on-failure` |
-| `windows-latest` | `cmake --build build --config Release -j4` | `ctest --test-dir build -C Release --output-on-failure -E platform` |
+| `windows-latest` | `cmake --build build --config Release -j4` | `ctest --test-dir build -C Release --output-on-failure -E "platform\|scores"` |
 | `macos-latest` | `cmake --build build --config Release -j4` | `ctest --test-dir build -C Release --output-on-failure -E platform` |
 
 Tes `platform` membutuhkan display sehingga hanya dijalankan di Linux (di bawah Xvfb); `nodisplay` hanya didaftarkan di Linux/BSD. Setiap job juga menjalankan `--security-audit`.

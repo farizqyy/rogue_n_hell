@@ -647,7 +647,7 @@ ctest --test-dir build --output-on-failure
 
 1. `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`.
 2. `cmake --build build --config Release -j4`.
-3. Tes: Linux memakai `xvfb-run -a ctest`; Windows/macOS memakai `ctest -C Release -E platform`.
+3. Tes: Linux memakai `xvfb-run -a ctest`; Windows memakai `ctest -C Release -E "platform|scores"`; macOS memakai `ctest -C Release -E platform`.
 4. `rogue_n_hell --security-audit` di setiap runner.
 
 Tes `platform` membutuhkan display sehingga hanya dijalankan di Linux; `nodisplay` hanya didaftarkan pada Linux/BSD.
