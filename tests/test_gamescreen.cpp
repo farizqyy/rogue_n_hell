@@ -1,0 +1,363 @@
+// Menguji GameScreen lewat canvas pencatat (tanpa jendela dan tanpa display).
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "RecordingCanvas.hpp"
+#include "check.hpp"
+#include "controller/GameController.hpp"
+#include "core/Achievement.hpp"
+#include "core/FileScoreStore.hpp"
+#include "core/Hiccups.hpp"
+#include "core/PetRock.hpp"
+#include "core/Player.hpp"
+#include "core/Potion.hpp"
+#include "core/ScoreBoard.hpp"
+#include "core/StatsTracker.hpp"
+#include "ui/AppContext.hpp"
+#include "ui/GameScreen.hpp"
+#include "ui/Palette.hpp"
+#include "ui/ScreenManager.hpp"
+#include "ui/Theme.hpp"
+#include "ui/Viewport.hpp"
+
+using namespace rogue;
+
+namespace {
+
+constexpr int kW = 960;
+constexpr int kH = 680;
+constexpr int kViewW = 17;
+constexpr int kViewH = 15;
+constexpr int kTile = 32;
+constexpr int kMapX = 16;
+constexpr int kMapY = 16;
+constexpr int kMapW = kViewW * kTile;
+constexpr int kMapH = kViewH * kTile;
+
+// Semua yang dibutuhkan sebuah GameScreen, dimiliki satu tempat.
+struct Fixture {
+  GameController controller;
+  FileScoreStore store{"test_gamescreen_scores.txt"};
+  ScoreBoard board{store};
+  StatsTracker stats;
+  std::vector<std::unique_ptr<Achievement>> achievements;
+  ScreenManager screens;
+  AppContext context{controller, board, screens, stats, achievements,
+                     "", Difficulty::Normal, {}, ""};
+  int gameOverScreens = 0;
+
+  Fixture() {
+    controller.startRun("Tester", "7", Difficulty::Mudah);
+    class Dummy : public IScreen {
+      void update(const InputFrame&) override {}
+      void draw(ICanvas&) const override {}
+    };
+    screens.setFactory([this](ScreenId id) -> std::unique_ptr<IScreen> {
+      if (id == ScreenId::GameOver) ++gameOverScreens;
+      return std::make_unique<Dummy>();
+    });
+  }
+  Player& me() {
+    return static_cast<Player&>(*const_cast<Dungeon&>(controller.dungeon()).player());
+  }
+  Dungeon& d() { return const_cast<Dungeon&>(controller.dungeon()); }
+};
+
+InputFrame typed(const std::string& chars) {
+  InputFrame f;
+  f.typed = chars;
+  return f;
+}
+
+InputFrame held(float x, float y, float dt) {
+  InputFrame f;
+  f.dt = dt;
+  f.moveX = x;
+  f.moveY = y;
+  return f;
+}
+
+RecordingCanvas render(const GameScreen& screen) {
+  RecordingCanvas canvas;
+  screen.draw(canvas);
+  return canvas;
+}
+
+// (a) Tembok = persegi penuh 32x32 berwarna Dim, tanpa teks '#'.
+void testWallsAreSolidBlocks() {
+  Fixture fx;
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+  const auto walls = canvas.rects(colorOf(ColorId::Dim));
+  int blocks = 0;
+  for (const auto& w : walls)
+    if (w.w == 32 && w.h == 32) ++blocks;
+  CHECK(blocks > 0);
+  for (const auto& t : canvas.texts()) CHECK(t.text != "#");
+  CHECK(canvas.allInside(kW, kH));
+}
+
+// (b) Pemain '@' digambar tepat di posisi piksel body-nya.
+void testPlayerGlyphMatchesBody() {
+  Fixture fx;
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+  const Vec2 camera = cameraOrigin(fx.controller, kViewW, kViewH);
+  const Vec2 body = fx.controller.playerBody();
+  const int expectedX =
+      kMapX + static_cast<int>(std::lround((body.x - camera.x) * kTile));
+  const int expectedY =
+      kMapY + static_cast<int>(std::lround((body.y - camera.y) * kTile));
+
+  int found = 0;
+  for (const auto& t : canvas.texts()) {
+    if (t.text != "@" || !(t.color == colorOf(ColorId::Cyan))) continue;
+    if (t.y > 500) continue;  // abaikan legenda
+    ++found;
+    const int cx = t.x + t.w / 2;
+    const int cy = t.y + t.h / 2;
+    CHECK(std::abs(cx - expectedX) <= 1);
+    CHECK(std::abs(cy - expectedY) <= 1);
+  }
+  CHECK_EQ(found, 1);
+}
+
+// (b2) Jauh dari tepi, pemain tepat di tengah panel peta.
+void testPlayerIsCenteredAwayFromEdges() {
+  Fixture fx;
+  fx.me().setPos(Pos{20, 12});
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+
+  int found = 0;
+  for (const auto& t : canvas.texts()) {
+    if (t.text != "@" || !(t.color == colorOf(ColorId::Cyan)) || t.y > 500) continue;
+    ++found;
+    CHECK(std::abs(t.x + t.w / 2 - (kMapX + kMapW / 2)) <= 1);
+    CHECK(std::abs(t.y + t.h / 2 - (kMapY + kMapH / 2)) <= 1);
+  }
+  CHECK_EQ(found, 1);
+}
+
+// (b2b) Body pecahan: pemain tetap tepat di tengah, bukan ikut petak.
+void testPlayerStaysCenteredAtFractionalBody() {
+  Fixture fx;
+  fx.me().setBody(Vec2{20.9f, 12.4f});
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+
+  int found = 0;
+  for (const auto& t : canvas.texts()) {
+    if (t.text != "@" || !(t.color == colorOf(ColorId::Cyan)) || t.y > 500) continue;
+    ++found;
+    CHECK(std::abs(t.x + t.w / 2 - (kMapX + kMapW / 2)) <= 1);
+    CHECK(std::abs(t.y + t.h / 2 - (kMapY + kMapH / 2)) <= 1);
+  }
+  CHECK_EQ(found, 1);
+}
+
+// (b3) Di tepi peta kamera dijepit: tidak ada gambar yang keluar panel.
+void testCameraClampsAtEdges() {
+  Fixture fx;
+  fx.me().setPos(Pos{0, 0});
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+
+  for (const auto& r : canvas.rects(colorOf(ColorId::Dim))) {
+    if (r.y >= 500) continue;  // legenda, bukan peta
+    CHECK(r.x >= kMapX);
+    CHECK(r.y >= kMapY);
+    CHECK(r.x + r.w <= kMapX + kMapW);
+    CHECK(r.y + r.h <= kMapY + kMapH);
+  }
+
+  int found = 0;
+  for (const auto& t : canvas.texts()) {
+    if (t.text != "@" || !(t.color == colorOf(ColorId::Cyan)) || t.y > 500) continue;
+    ++found;
+    const int cx = t.x + t.w / 2;
+    const int cy = t.y + t.h / 2;
+    CHECK(cx >= kMapX && cx <= kMapX + kTile);
+    CHECK(cy >= kMapY && cy <= kMapY + kTile);
+  }
+  CHECK_EQ(found, 1);
+  CHECK(canvas.allInside(kW, kH));
+}
+
+// (b4) Kamera pecahan: semua blok tembok tetap terpotong di dalam panel.
+void testFractionalCameraStaysInsidePanel() {
+  Fixture fx;
+  fx.me().setBody(Vec2{10.37f, 8.62f});
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+  for (const auto& r : canvas.rects(colorOf(ColorId::Dim))) {
+    if (r.y >= 500) continue;  // legenda, bukan peta
+    CHECK(r.x >= kMapX);
+    CHECK(r.y >= kMapY);
+    CHECK(r.x + r.w <= kMapX + kMapW);
+    CHECK(r.y + r.h <= kMapY + kMapH);
+  }
+  CHECK(canvas.allInside(kW, kH));
+}
+
+// (b5) Pet Rock digambar halus di posisi body, bukan di tengah petak.
+void testPetRockUsesBodyPosition() {
+  Fixture fx;
+  fx.me().setPos(Pos{20, 12});
+  PetRock* rock = nullptr;
+  for (auto& entity : fx.d().entities()) {
+    rock = dynamic_cast<PetRock*>(entity.get());
+    if (rock != nullptr) break;
+  }
+  CHECK(rock != nullptr);
+  if (rock == nullptr) return;
+  rock->setBody(Vec2{21.37f, 12.62f});
+
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+  const Vec2 camera = cameraOrigin(fx.controller, kViewW, kViewH);
+  const int expectedX =
+      kMapX + static_cast<int>(std::lround((21.37f - camera.x) * kTile));
+  const int expectedY =
+      kMapY + static_cast<int>(std::lround((12.62f - camera.y) * kTile));
+
+  int found = 0;
+  for (const auto& t : canvas.texts()) {
+    if (t.text != "o" || !(t.color == colorOf(ColorId::Brown)) || t.y > 500) continue;
+    ++found;
+    CHECK(std::abs(t.x + t.w / 2 - expectedX) <= 1);
+    CHECK(std::abs(t.y + t.h / 2 - expectedY) <= 1);
+  }
+  CHECK_EQ(found, 1);
+}
+
+// (c) Tas penuh (9 item) dan satu status: HUD menampilkan [1]..[9], tetap muat.
+void testHudShowsFullInventory() {
+  Fixture fx;
+  while (fx.me().inventory().size() < 9) {
+    fx.me().inventory().push_back(std::make_shared<Potion>());
+  }
+  fx.me().addStatus(std::make_unique<Hiccups>(5.0f));
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+  for (int i = 1; i <= 9; ++i) {
+    CHECK(canvas.hasText("[" + std::to_string(i) + "]"));
+  }
+  CHECK(canvas.hasText("Status:"));
+  CHECK(canvas.allInside(kW, kH));
+}
+
+// (d) Legenda memuat entri tetap; simbol bahaya berwarna merah.
+void testLegend() {
+  Fixture fx;
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+  CHECK(canvas.hasText("Safe zone"));
+  CHECK(canvas.hasText("Bullet"));
+  CHECK(canvas.hasText("Wall"));
+  int redBullets = 0;
+  for (const auto& t : canvas.texts())
+    if (t.text == "*" && t.y >= 590 && t.color == colorOf(ColorId::Red)) ++redBullets;
+  CHECK_EQ(redBullets, 1);
+}
+
+// Tema: latar langit penuh, lantai peta berupa panel kaca, HUD berupa jendela.
+void testThemedLook() {
+  Fixture fx;
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+  CHECK(canvas.calls.front().kind == RecordingCanvas::Kind::Gradient);
+  CHECK(canvas.calls.front().w == kW && canvas.calls.front().h == kH);
+  bool floor = false;
+  for (const auto& r : canvas.rects(theme::kGlass))
+    if (r.x == 16 && r.y == 16 && r.w == 544 && r.h == 480) floor = true;
+  CHECK(floor);
+  CHECK(canvas.hasText("Status"));
+  CHECK(canvas.hasText("[_][o][x]"));
+  CHECK(canvas.allInside(kW, kH));
+  RecordingCanvas wide;
+  wide.charWidth = 16;
+  screen.draw(wide);
+  CHECK(wide.allInside(kW, kH));
+}
+
+// (e) + (f) Input real-time: dt + vektor gerak; item lewat karakter 1-9.
+void testInputMapsToController() {
+  Fixture fx;
+  GameScreen screen(fx.context);
+
+  while (fx.me().inventory().size() >= 9) fx.me().inventory().pop_back();
+  screen.update(typed("9"));
+  CHECK(render(screen).hasText("! Item not found."));
+
+  bool moved = false;
+  const InputFrame dirs[] = {held(1, 0, 0.1f), held(-1, 0, 0.1f),
+                             held(0, 1, 0.1f), held(0, -1, 0.1f)};
+  for (const InputFrame& f : dirs) {
+    const Vec2 start = fx.controller.playerBody();
+    screen.update(f);
+    const Vec2 now = fx.controller.playerBody();
+    if (std::fabs(now.x - start.x) > 0.01f ||
+        std::fabs(now.y - start.y) > 0.01f) {
+      moved = true;
+    }
+  }
+  CHECK(moved);
+  CHECK(!render(screen).hasText("! Item not found."));
+
+  // Pakai item: Potion di slot 1.
+  fx.me().inventory().clear();
+  fx.me().inventory().push_back(std::make_shared<Potion>());
+  screen.update(typed("1"));
+  CHECK(fx.me().inventory().empty());
+}
+
+// (g) Run selesai: pindah ke Game Over tepat sekali, input sesudahnya aman.
+void testGameOverIsScheduledOnce() {
+  Fixture fx;
+  GameScreen screen(fx.context);
+  fx.me().takeDamage(Player::kMaxHp - 1);
+  fx.controller.spawnBullet(fx.controller.playerBody(), Vec2{});
+  screen.update(held(0, 0, 0.016f));
+  CHECK(fx.controller.isOver());
+  CHECK(fx.screens.applyPending());
+  CHECK_EQ(fx.gameOverScreens, 1);
+  for (int i = 0; i < 3; ++i) screen.update(held(1, 0, 0.1f));
+  CHECK(!fx.screens.applyPending());
+  CHECK_EQ(fx.gameOverScreens, 1);
+}
+
+// (h) Kasus terburuk tata letak: log 4 baris panjang dan nama 16 karakter.
+void testWorstCaseLayoutFits() {
+  Fixture fx;
+  fx.controller.startRun("ABCDEFGHIJKLMNOP", "7", Difficulty::Mudah);
+  GameScreen screen(fx.context);
+  while (fx.me().inventory().size() < 9) {
+    fx.me().inventory().push_back(std::make_shared<Potion>());
+  }
+  for (int i = 0; i < 8; ++i) screen.update(held(i % 2 == 0 ? 1.0f : -1.0f, 0, 0.1f));
+  const RecordingCanvas canvas = render(screen);
+  CHECK(canvas.hasText("ABCDEFGHIJKLMNOP"));
+  CHECK(canvas.allInside(kW, kH));
+}
+
+}  // namespace
+
+int main() {
+  testWallsAreSolidBlocks();
+  testPlayerGlyphMatchesBody();
+  testPlayerIsCenteredAwayFromEdges();
+  testPlayerStaysCenteredAtFractionalBody();
+  testCameraClampsAtEdges();
+  testFractionalCameraStaysInsidePanel();
+  testPetRockUsesBodyPosition();
+  testHudShowsFullInventory();
+  testLegend();
+  testThemedLook();
+  testInputMapsToController();
+  testGameOverIsScheduledOnce();
+  testWorstCaseLayoutFits();
+  return check_summary();
+}

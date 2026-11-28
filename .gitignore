@@ -1,0 +1,9 @@
+# Build output
+/build/
+
+# Runtime data
+/scores.txt
+/test_*scores.txt
+
+# Local tooling notes
+.superpowers/

@@ -1,0 +1,287 @@
+#include "ui/MenuScreen.hpp"
+
+#include <algorithm>
+#include <cstddef>
+
+#include "controller/InputValidator.hpp"
+#include "core/Exceptions.hpp"
+#include "ui/Palette.hpp"
+#include "ui/Theme.hpp"
+
+namespace rogue {
+
+namespace {
+
+constexpr std::size_t kMaxNameChars = 16;
+constexpr std::size_t kMaxSeedChars = 9;  // sama dengan batas InputValidator
+constexpr std::size_t kCompactRows = 5;
+
+constexpr int kWindowW = 960;
+constexpr int kPanelX = 80;
+constexpr int kPanelY = 60;
+constexpr int kPanelW = 800;
+constexpr int kPanelH = 560;
+
+constexpr int kLabelX = 120;
+constexpr int kFieldX = 230;
+constexpr int kFieldW = 230;
+constexpr int kFieldH = 36;
+constexpr int kNameY = 190;
+constexpr int kSeedY = 245;
+constexpr int kLevelY = 300;
+constexpr int kErrorY = 350;
+constexpr int kButtonX = 120;
+constexpr int kStartY = 390;
+constexpr int kLeaderboardY = 440;
+constexpr int kQuitY = 490;
+constexpr int kButtonW = 200;
+constexpr int kButtonH = 40;
+constexpr int kLevelOptionW = 74;
+constexpr int kLevelOptionGap = 4;
+
+constexpr int kBoardX = 500;
+constexpr int kBoardY = 180;
+constexpr int kBoardW = 340;
+constexpr int kBoardH = 340;
+constexpr int kBoardLine = 28;
+constexpr int kBoardPadding = 20;
+
+constexpr int kTitleSize = 26;
+constexpr int kTextSize = 20;
+constexpr int kSmallSize = 16;
+
+const char* const kDifficultyNames[] = {"Easy", "Normal", "Hard"};
+
+void centered(ICanvas& canvas, const std::string& s, int y, int size, Rgb color) {
+  const std::string shown = theme::fit(canvas, s, size, kPanelW - 40);
+  canvas.text(shown, kPanelX + (kPanelW - canvas.textWidth(shown, size)) / 2, y,
+              size, color);
+}
+
+}  // namespace
+
+MenuScreen::MenuScreen(AppContext& context)
+    : context_(context),
+      name_(context.lastName),
+      difficulty_(static_cast<int>(context.lastDifficulty)) {
+  reloadLeaderboard();
+}
+
+void MenuScreen::reloadLeaderboard() {
+  try {
+    context_.board.reload();
+  } catch (const GameException& error) {
+    message_ = error.what();
+  }
+  top_ = context_.board.top();
+}
+
+std::vector<MenuScreen::Focus> MenuScreen::focusOrder() const {
+  return {Focus::Name, Focus::Seed, Focus::Difficulty, Focus::Start,
+          Focus::Leaderboard, Focus::Quit};
+}
+
+void MenuScreen::moveFocus(int delta) {
+  const std::vector<Focus> order = focusOrder();
+  const int n = static_cast<int>(order.size());
+  int index = 0;
+  for (int i = 0; i < n; ++i)
+    if (order[static_cast<std::size_t>(i)] == focus_) index = i;
+  focus_ = order[static_cast<std::size_t>(((index + delta) % n + n) % n)];
+}
+
+void MenuScreen::type(char ch) {
+  if (focus_ == Focus::Name) {
+    const bool ok = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+                    (ch >= '0' && ch <= '9') || ch == ' ';
+    if (ok && name_.size() < kMaxNameChars) name_ += ch;
+  } else if (focus_ == Focus::Seed) {
+    if (ch >= '0' && ch <= '9' && seed_.size() < kMaxSeedChars) seed_ += ch;
+  }
+}
+
+void MenuScreen::activate(Focus target) {
+  if (target == Focus::Start) {
+    if (!validationMessage().empty()) return;
+    onStart();
+  } else if (target == Focus::Leaderboard) {
+    context_.screens.go(ScreenId::Leaderboard);
+  } else if (target == Focus::Quit) {
+    if (context_.quit) context_.quit();
+  }
+}
+
+void MenuScreen::update(const InputFrame& input) {
+  for (Key key : input.pressed) {
+    switch (key) {
+      case Key::Tab:
+      case Key::Down:
+        moveFocus(1);
+        break;
+      case Key::Up:
+        moveFocus(-1);
+        break;
+      case Key::Left:
+        if (focus_ == Focus::Difficulty && difficulty_ > 0) --difficulty_;
+        break;
+      case Key::Right:
+        if (focus_ == Focus::Difficulty && difficulty_ < 2) ++difficulty_;
+        break;
+      case Key::Backspace:
+        if (focus_ == Focus::Name && !name_.empty()) name_.pop_back();
+        if (focus_ == Focus::Seed && !seed_.empty()) seed_.pop_back();
+        break;
+      case Key::Enter:
+        if (focus_ == Focus::Start || focus_ == Focus::Leaderboard ||
+            focus_ == Focus::Quit) {
+          activate(focus_);
+        } else {
+          moveFocus(1);
+        }
+        break;
+      case Key::Escape:
+        break;  // ditangani ScreenManager
+    }
+  }
+
+  for (char ch : input.typed) type(ch);
+
+  if (input.clicked) {
+    const int mx = input.mouseX;
+    const int my = input.mouseY;
+    if (theme::inRect(mx, my, kFieldX, kNameY, kFieldW, kFieldH)) focus_ = Focus::Name;
+    if (theme::inRect(mx, my, kFieldX, kSeedY, kFieldW, kFieldH)) focus_ = Focus::Seed;
+    for (int i = 0; i < 3; ++i) {
+      if (theme::inRect(mx, my, kFieldX + i * kLevelOptionW, kLevelY,
+                        kLevelOptionW - kLevelOptionGap, kFieldH)) {
+        focus_ = Focus::Difficulty;
+        difficulty_ = i;
+      }
+    }
+    if (theme::inRect(mx, my, kButtonX, kStartY, kButtonW, kButtonH)) {
+      activate(Focus::Start);
+    }
+    if (theme::inRect(mx, my, kButtonX, kLeaderboardY, kButtonW, kButtonH)) {
+      activate(Focus::Leaderboard);
+    }
+    if (theme::inRect(mx, my, kButtonX, kQuitY, kButtonW, kButtonH)) {
+      activate(Focus::Quit);
+    }
+  }
+}
+
+std::string MenuScreen::validationMessage() const {
+  try {
+    InputValidator::validateName(name_);
+    InputValidator::parseSeed(seed_);
+  } catch (const InvalidInputException& error) {
+    return error.what();
+  }
+  return "";
+}
+
+void MenuScreen::onStart() {
+  try {
+    const Difficulty difficulty = static_cast<Difficulty>(difficulty_);
+    context_.controller.startRun(name_, seed_, difficulty);
+    context_.lastName = context_.controller.playerName();
+    context_.lastDifficulty = difficulty;
+    message_.clear();
+    context_.screens.go(ScreenId::Game);
+  } catch (const GameException& error) {
+    message_ = error.what();
+  }
+}
+
+void MenuScreen::draw(ICanvas& canvas) const {
+  const Rgb accent = theme::kAquaBottom;
+  const Rgb ink = colorOf(ColorId::Default);
+  const Rgb dim = colorOf(ColorId::Dim);
+  const Rgb red = colorOf(ColorId::Red);
+  const bool valid = validationMessage().empty();
+
+  theme::background(canvas, kWindowW, 680);
+  theme::window(canvas, kPanelX, kPanelY, kPanelW, kPanelH, "Rogue n Hell");
+  centered(canvas, "R O G U E   N   H E L L", kPanelY + 40, kTitleSize, accent);
+  centered(canvas, "Real-time roguelike bullet hell. The walls don't apologize.",
+           kPanelY + 78, kTextSize, dim);
+
+  auto field = [&](const char* label, int y, const std::string& value, bool focused) {
+    canvas.text(label, kLabelX, y + 8, kTextSize, ink);
+    canvas.fillRect(kFieldX, y, kFieldW, kFieldH, theme::kSilverLight);
+    canvas.strokeRect(kFieldX, y, kFieldW, kFieldH, focused ? accent : theme::kEdge);
+    const std::string shown = theme::fit(canvas, value, kTextSize, kFieldW - 24);
+    canvas.text(shown, kFieldX + 10, y + 8, kTextSize, ink);
+    if (focused) {
+      const int caretX = kFieldX + 12 + canvas.textWidth(shown, kTextSize);
+      canvas.fillRect(caretX, y + 7, 2, kFieldH - 14, accent);
+    }
+  };
+  field("Name", kNameY, name_, focus_ == Focus::Name);
+  field("Seed", kSeedY, seed_, focus_ == Focus::Seed);
+  if (seed_.empty() && focus_ != Focus::Seed) {
+    canvas.text("empty = random", kFieldX + 10, kSeedY + 10, kSmallSize, dim);
+  }
+
+  canvas.text("Difficulty", kLabelX, kLevelY + 8, kTextSize, ink);
+  for (int i = 0; i < 3; ++i) {
+    const int x = kFieldX + i * kLevelOptionW;
+    const int w = kLevelOptionW - kLevelOptionGap;
+    const bool selected = i == difficulty_;
+    if (selected) {
+      canvas.bevelRect(x, kLevelY, w, kFieldH,
+                       focus_ == Focus::Difficulty ? theme::kLeaf : theme::kSilver,
+                       theme::kSilverLight, theme::kSilverDark);
+    }
+    canvas.text(kDifficultyNames[i], x + 10, kLevelY + 8, kTextSize,
+                selected ? ink : dim);
+  }
+
+  const std::string error = validationMessage().empty() ? message_ : validationMessage();
+  if (!error.empty()) {
+    canvas.text(theme::fit(canvas, "! " + error, kSmallSize,
+                           kBoardX - kLabelX - 20),
+                kLabelX, kErrorY, kSmallSize, red);
+  }
+
+  if (!valid) {
+    canvas.strokeRect(kButtonX - 2, kStartY - 2, kButtonW + 4, kButtonH + 4, red);
+  }
+  theme::button(canvas, kButtonX, kStartY, kButtonW, kButtonH, "Start",
+                kTextSize, focus_ == Focus::Start && valid, valid);
+  theme::button(canvas, kButtonX, kLeaderboardY, kButtonW, kButtonH,
+                "Leaderboard", kTextSize, focus_ == Focus::Leaderboard);
+  theme::button(canvas, kButtonX, kQuitY, kButtonW, kButtonH, "Quit",
+                kTextSize, focus_ == Focus::Quit);
+
+  theme::window(canvas, kBoardX, kBoardY, kBoardW, kBoardH, "Leaderboard");
+  const int boardInner = kBoardW - 2 * kBoardPadding;
+  int by = kBoardY + theme::kTitleBarH + 14;
+  if (top_.empty()) {
+    canvas.text("(no scores yet)", kBoardX + kBoardPadding, by, kTextSize, dim);
+  }
+  for (std::size_t i = 0; i < top_.size() && i < kCompactRows; ++i) {
+    const std::string score = std::to_string(top_[i].score);
+    const int scoreW = canvas.textWidth(score, kTextSize);
+    canvas.text(theme::fit(canvas,
+                           std::to_string(i + 1) + ". " + top_[i].name,
+                           kTextSize, boardInner - scoreW - 12),
+                kBoardX + kBoardPadding, by, kTextSize, ink);
+    canvas.text(score, kBoardX + kBoardW - kBoardPadding - scoreW, by,
+                kTextSize, ink);
+    by += kBoardLine;
+  }
+  if (!top_.empty()) {
+    canvas.text("Top 5 - open Leaderboard for all",
+                kBoardX + kBoardPadding, kBoardY + kBoardH - 40, kSmallSize, dim);
+  }
+
+  if (!context_.musicStatus.empty()) {
+    centered(canvas, context_.musicStatus, kPanelY + kPanelH - 68, kSmallSize, dim);
+  }
+  centered(canvas,
+           "Tab/Arrows: focus  Left/Right: difficulty  Enter: select  Esc: quit",
+           kPanelY + kPanelH - 36, kSmallSize, dim);
+}
+
+}  // namespace rogue

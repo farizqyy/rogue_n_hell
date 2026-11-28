@@ -1,0 +1,319 @@
+#include "ui/GameScreen.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include "core/Bullet.hpp"
+#include "core/Exceptions.hpp"
+#include "core/PetRock.hpp"
+#include "core/Player.hpp"
+#include "core/Types.hpp"
+#include "ui/BulletSprite.hpp"
+#include "ui/Palette.hpp"
+#include "ui/Theme.hpp"
+#include "ui/Viewport.hpp"
+
+namespace rogue {
+
+namespace {
+
+// Viewport 17x15 petak; satu petak = 32 px.
+constexpr int kViewW = 17;
+constexpr int kViewH = 15;
+constexpr int kTile = 32;
+constexpr std::size_t kLogLines = 4;
+constexpr std::size_t kMaxHudItems = 9;  // tombol 1-9
+
+constexpr int kMapX = 16;
+constexpr int kMapY = 16;
+constexpr int kHudX = 584;
+constexpr int kHudW = 360;
+constexpr int kHudLine = 26;
+constexpr int kLogY = 508;
+constexpr int kLogLine = 20;
+constexpr int kLegendY = 596;
+constexpr int kLegendRow = 24;
+constexpr int kFooterY = 656;
+constexpr int kWindowW = 960;
+constexpr int kGlyphSize = 30;
+constexpr int kTextSize = 18;
+constexpr int kSmallSize = 16;
+
+// Tinta utama tema (teks gelap di atas panel kaca terang).
+Rgb ink() { return colorOf(ColorId::Default); }
+
+constexpr int kMapW = kViewW * kTile;
+constexpr int kMapH = kViewH * kTile;
+constexpr int kHudH = kMapH + 2;
+constexpr int kLogPanelY = 500;
+constexpr int kLogPanelH = 88;
+constexpr int kLegendPanelY = 592;
+constexpr int kLegendPanelH = 54;
+
+// Satu petak peta pada (x, y) berukuran 32 px, dipotong ke panel peta.
+// Petak di tepi bisa hanya terlihat sebagian saat kamera pecahan.
+void drawCellClipped(ICanvas& canvas, int x, int y, char glyph, ColorId color,
+                     int clipX, int clipY, int clipW, int clipH) {
+  const int left = std::max(x, clipX);
+  const int top = std::max(y, clipY);
+  const int right = std::min(x + kTile, clipX + clipW);
+  const int bottom = std::min(y + kTile, clipY + clipH);
+  if (left >= right || top >= bottom) return;
+
+  if (glyph == '#' || (glyph == ' ' && color == ColorId::DarkGreen)) {
+    canvas.fillRect(left, top, right - left, bottom - top, colorOf(color));
+    return;
+  }
+  // Glyph tidak bisa dipotong: gambar hanya bila petaknya utuh di panel.
+  if (glyph == ' ') return;
+  if (left != x || top != y || right != x + kTile || bottom != y + kTile) {
+    return;
+  }
+  const std::string s(1, glyph);
+  const int w = canvas.textWidth(s, kGlyphSize);
+  canvas.text(s, x + (kTile - w) / 2, y + (kTile - kGlyphSize) / 2, kGlyphSize,
+              colorOf(color));
+}
+
+}  // namespace
+
+GameScreen::GameScreen(AppContext& context) : context_(context) {}
+
+// ---------------------------------------------------------------------------
+// Input: dt + vektor gerak real-time
+// ---------------------------------------------------------------------------
+
+void GameScreen::update(const InputFrame& input) {
+  if (finished_) return;
+
+  try {
+    context_.controller.update(input.dt, Vec2{input.moveX, input.moveY});
+    message_.clear();
+  } catch (const GameException& error) {
+    message_ = error.what();
+  }
+
+  if (!context_.controller.isOver()) {
+    for (char ch : input.typed) {
+      if (ch < '1' || ch > '9') continue;
+      try {
+        context_.controller.useItem(static_cast<std::size_t>(ch - '1'));
+        message_.clear();
+      } catch (const GameException& error) {
+        message_ = error.what();
+      }
+    }
+  }
+
+  if (context_.controller.isOver()) {
+    finished_ = true;
+    context_.screens.go(ScreenId::GameOver);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tampilan
+// ---------------------------------------------------------------------------
+
+void GameScreen::draw(ICanvas& canvas) const {
+  try {
+    theme::background(canvas, kWindowW, 680);
+    drawMap(canvas);
+    drawBullets(canvas);
+    drawPetRock(canvas);
+    drawPlayer(canvas);
+    drawHud(canvas);
+    drawLog(canvas);
+    drawLegend(canvas);
+
+    if (message_.empty()) {
+      canvas.text(theme::fit(canvas, "WASD/Arrows held: move | 1-9: use item | Esc: quit",
+                             kSmallSize, kWindowW - 2 * kMapX),
+                  kMapX, kFooterY, kSmallSize, ink());
+    } else {
+      canvas.text(theme::fit(canvas, "! " + message_, kSmallSize, kWindowW - 2 * kMapX), kMapX, kFooterY,
+                  kSmallSize, colorOf(ColorId::Red));
+    }
+  } catch (const GameException& error) {
+    canvas.text(theme::fit(canvas, std::string("Error: ") + error.what(), kTextSize, kWindowW - 2 * kMapX),
+                kMapX, kMapY, kTextSize, colorOf(ColorId::Red));
+  }
+}
+
+void GameScreen::drawMap(ICanvas& canvas) const {
+  const Vec2 camera = cameraOrigin(context_.controller, kViewW, kViewH);
+  const Pos origin{static_cast<int>(std::floor(camera.x)),
+                   static_cast<int>(std::floor(camera.y))};
+  // Satu petak ekstra di tiap sisi menutup bagian yang terpotong kamera pecahan.
+  const auto grid =
+      buildViewportAt(context_.controller, origin, kViewW + 1, kViewH + 1);
+  theme::panel(canvas, kMapX, kMapY, kMapW, kMapH);  // lantai: kaca terang
+
+  for (int row = 0; row <= kViewH; ++row) {
+    for (int col = 0; col <= kViewW; ++col) {
+      const Cell& cell =
+          grid[static_cast<std::size_t>(row)][static_cast<std::size_t>(col)];
+      const float worldX = static_cast<float>(origin.x + col);
+      const float worldY = static_cast<float>(origin.y + row);
+      const int x = kMapX + static_cast<int>(std::lround((worldX - camera.x) * kTile));
+      const int y = kMapY + static_cast<int>(std::lround((worldY - camera.y) * kTile));
+      drawCellClipped(canvas, x, y, cell.glyph, cell.color, kMapX, kMapY, kMapW,
+                      kMapH);
+    }
+  }
+  canvas.strokeRect(kMapX - 1, kMapY - 1, kMapW + 2, kMapH + 2, theme::kSilverDark);
+}
+
+void GameScreen::drawBullets(ICanvas& canvas) const {
+  const GameController& c = context_.controller;
+  const Vec2 camera = cameraOrigin(c, kViewW, kViewH);
+  for (const Bullet& bullet : c.bullets()) {
+    const int cx =
+        kMapX + static_cast<int>(std::lround((bullet.pos.x - camera.x) * kTile));
+    const int cy =
+        kMapY + static_cast<int>(std::lround((bullet.pos.y - camera.y) * kTile));
+    if (cx < kMapX || cx >= kMapX + kMapW || cy < kMapY ||
+        cy >= kMapY + kMapH) {
+      continue;
+    }
+    drawBulletSprite(canvas, cx, cy, ink(), colorOf(ColorId::Red));
+  }
+}
+
+void GameScreen::drawPetRock(ICanvas& canvas) const {
+  const GameController& c = context_.controller;
+  const Vec2 camera = cameraOrigin(c, kViewW, kViewH);
+  for (const auto& entity : c.dungeon().entities()) {
+    const PetRock* rock = dynamic_cast<const PetRock*>(entity.get());
+    if (rock == nullptr) continue;
+    const Vec2 body = rock->body();
+    const int cx =
+        kMapX + static_cast<int>(std::lround((body.x - camera.x) * kTile));
+    const int cy =
+        kMapY + static_cast<int>(std::lround((body.y - camera.y) * kTile));
+    if (cx < kMapX || cx >= kMapX + kMapW || cy < kMapY ||
+        cy >= kMapY + kMapH) {
+      continue;
+    }
+    const std::string glyph = "o";
+    const int w = canvas.textWidth(glyph, kGlyphSize);
+    canvas.text(glyph, cx - w / 2, cy - kGlyphSize / 2, kGlyphSize,
+                colorOf(ColorId::Brown));
+  }
+}
+
+void GameScreen::drawPlayer(ICanvas& canvas) const {
+  const GameController& c = context_.controller;
+  const Vec2 camera = cameraOrigin(c, kViewW, kViewH);
+  const Vec2 body = c.playerBody();
+  const int cx =
+      kMapX + static_cast<int>(std::lround((body.x - camera.x) * kTile));
+  const int cy =
+      kMapY + static_cast<int>(std::lround((body.y - camera.y) * kTile));
+  const Rgb color =
+      c.isInvulnerable() ? colorOf(ColorId::Yellow) : colorOf(ColorId::Cyan);
+  const std::string glyph = "@";
+  const int w = canvas.textWidth(glyph, kGlyphSize);
+  canvas.text(glyph, cx - w / 2, cy - kGlyphSize / 2, kGlyphSize, color);
+}
+
+void GameScreen::drawHud(ICanvas& canvas) const {
+  const GameController& c = context_.controller;
+  const int innerX = kHudX + 12;
+  const int innerW = kHudW - 24;
+  int y = kMapY - 1 + theme::kTitleBarH + 8;
+
+  const int hp = c.playerHp();
+  const float ratio = static_cast<float>(hp) / static_cast<float>(Player::kMaxHp);
+  Rgb hpColor = colorOf(ColorId::LightGreen);
+  if (ratio <= 0.25f) {
+    hpColor = colorOf(ColorId::Red);
+  } else if (ratio <= 0.5f) {
+    hpColor = colorOf(ColorId::Yellow);
+  }
+
+  theme::window(canvas, kHudX, kMapY - 1, kHudW, kHudH, "Status");
+
+  // Anggaran 15 baris isi: 4 (nama, lantai+skor, HP, gauge) + 1 (status)
+  // + 1 (judul item) + 9 (item maksimum) = 15.
+  canvas.text(theme::fit(canvas, c.playerName(), kTextSize, innerW), innerX, y, kTextSize, ink());
+  y += kHudLine;
+  canvas.text(theme::fit(canvas,
+                  "Floor " + std::to_string(c.depth()) + "   Score " +
+                      std::to_string(c.summary().score),
+                  kTextSize, innerW),
+              innerX, y, kTextSize, ink());
+  y += kHudLine;
+  canvas.text("HP " + std::to_string(hp) + "/" + std::to_string(Player::kMaxHp), innerX, y,
+              kTextSize, hpColor);
+  y += kHudLine;
+  const int gaugeW = std::max(0, std::min(innerW, static_cast<int>(ratio * innerW)));
+  canvas.fillRect(innerX, y, innerW, 14, theme::kSilver);  // jalur slider
+  if (gaugeW > 0) canvas.fillRect(innerX, y, gaugeW, 14, hpColor);
+  canvas.strokeRect(innerX, y, innerW, 14, theme::kSilverDark);
+  y += kHudLine;
+
+  const std::vector<std::string> statuses = c.statusNames();
+  std::string statusText = "Status: ";
+  if (statuses.empty()) statusText += "clean";
+  for (std::size_t i = 0; i < statuses.size(); ++i) {
+    if (i > 0) statusText += ", ";
+    statusText += statuses[i];
+  }
+  canvas.text(theme::fit(canvas, statusText, kTextSize, innerW), innerX, y, kTextSize, ink());
+  y += kHudLine;
+
+  canvas.text("Item:", innerX, y, kTextSize, colorOf(ColorId::Yellow));
+  y += kHudLine;
+  const std::vector<std::string> items = c.inventoryNames();
+  if (items.empty()) {
+    canvas.text("  (empty)", innerX, y, kTextSize, colorOf(ColorId::Dim));
+  }
+  for (std::size_t i = 0; i < items.size() && i < kMaxHudItems; ++i) {
+    canvas.text(theme::fit(canvas, " [" + std::to_string(i + 1) + "] " + items[i], kTextSize, innerW),
+                innerX, y, kTextSize, ink());
+    y += kHudLine;
+  }
+}
+
+void GameScreen::drawLog(ICanvas& canvas) const {
+  theme::panel(canvas, kMapX - 4, kLogPanelY, kWindowW - 2 * (kMapX - 4), kLogPanelH);
+  const auto& log = context_.controller.log();
+  const std::size_t shown = std::min(kLogLines, log.size());
+  int y = kLogY;
+  for (std::size_t i = log.size() - shown; i < log.size(); ++i) {
+    canvas.text(theme::fit(canvas, "> " + log[i], kSmallSize, kWindowW - 2 * kMapX), kMapX, y,
+                kSmallSize, ink());
+    y += kLogLine;
+  }
+}
+
+void GameScreen::drawLegend(ICanvas& canvas) const {
+  const std::vector<LegendItem> items = legend();
+  const std::size_t perRow = (items.size() + 1) / 2;
+  const int colW = (kWindowW - 2 * kMapX) / static_cast<int>(perRow);
+  theme::panel(canvas, kMapX - 4, kLegendPanelY, kWindowW - 2 * (kMapX - 4), kLegendPanelH);
+
+  for (std::size_t i = 0; i < items.size(); ++i) {
+    const int col = static_cast<int>(i % perRow);
+    const int row = static_cast<int>(i / perRow);
+    const int x = kMapX + col * colW;
+    const int y = kLegendY + row * kLegendRow;
+
+    // Simbol kecil (setengah petak) lalu nama.
+    const LegendItem& item = items[i];
+    if (item.glyph == '#' || (item.glyph == ' ' && item.color == ColorId::DarkGreen)) {
+      canvas.fillRect(x, y, 20, 20, colorOf(item.color));
+    } else {
+      const std::string s(1, item.glyph);
+      canvas.text(s, x + (20 - canvas.textWidth(s, kSmallSize)) / 2, y + 2, kSmallSize,
+                  colorOf(item.color));
+    }
+    canvas.text(theme::fit(canvas, item.label, kSmallSize, colW - 30), x + 28, y + 2, kSmallSize, ink());
+  }
+}
+
+}  // namespace rogue
