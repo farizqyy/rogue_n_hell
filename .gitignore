@@ -7,3 +7,6 @@
 
 # Local tooling notes
 .superpowers/
+
+# Dokumen lokal (tidak ikut repo)
+/docs/
