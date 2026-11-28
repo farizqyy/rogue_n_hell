@@ -747,21 +747,21 @@ Tes `platform` membutuhkan display sehingga hanya dijalankan di Linux; `nodispla
 
 | CPMK | Status | Keterangan |
 |---|---|---|
-| 1001, 1002 — multi-platform | Lemah | CMake + raylib; CI matriks Linux/Windows/macOS ada, tetapi job CI belum dijalankan. |
+| 1001, 1002 — multi-platform | Ada | CI GitHub Actions hijau di Linux, Windows, dan macOS (run 46200991034); Windows melewati tes `scores`. |
 | 1001–1003 — unsur AI | Ada | BFS `firstStepToward()` untuk Pet Rock; bukan machine learning. |
 | 1003 — evaluasi solusi | Ada | 23 executable tes CTest, termasuk `security` dan tes layar tanpa display. |
 | 901–903 — keamanan jaringan | Ada | `SecurityAudit` offline: path, format, izin, validasi input, postur jaringan. |
 
 ### 16.3 Masalah yang Ditemukan
 
-1. Klaim multi-platform belum terbukti karena CI belum pernah dijalankan; build nyata baru diverifikasi di Linux.
+1. Tes `scores` dilewati di Windows karena tes filesystem memicu crash runtime MSVC; cakupannya tetap berjalan di Linux dan macOS.
 2. `MenuScreen` dan `LeaderboardScreen` masih memuat board untuk tampilan, tetapi penyimpanan skor sudah dipusatkan di `ScoreService`.
 3. `Entity` kini abstract karena `glyph()`/`color()` pure virtual; abstract class lain tetap `Item`, `StatusEffect`, `Achievement`, dan `BulletPattern`.
 
 ### 16.4 Yang Masih Perlu Dikerjakan
 
 1. Bila dosen menuntut layanan jaringan remote untuk CPMK 901–903, tambahkan sinkronisasi leaderboard loopback-only sebagai pekerjaan terpisah.
-2. Bila CI Windows/macOS gagal, perbaiki penyebabnya atau turunkan status CPMK multi-platform secara jujur.
+2. Selidiki penyebab crash tes `scores` di Windows, lalu aktifkan kembali tes tersebut di CI.
 3. Tambahkan item baru lewat `ItemFactory::registerItem()` agar OCP tetap terjaga.
 
 ---

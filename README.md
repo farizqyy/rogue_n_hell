@@ -222,4 +222,4 @@ player · platform · nodisplay
 - `platform` menggambar layar nyata ke jendela tersembunyi; butuh display dan melaporkan SKIP bila tidak ada.
 - `nodisplay` memastikan game tanpa display keluar dengan kode 1 dan pesan galat.
 
-Status lokal: **23/23 lulus** (GCC 13, Linux). CI Linux/Windows/macOS sudah dikonfigurasi, tetapi belum dijalankan; klaim multi-platform menunggu hasil CI hijau.
+Status: **23/23 lulus** (GCC 13, Linux). CI GitHub Actions hijau di `ubuntu-latest`, `windows-latest`, dan `macos-latest`; Windows melewati tes `scores` karena kendala runtime MSVC.

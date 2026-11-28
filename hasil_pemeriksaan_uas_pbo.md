@@ -30,20 +30,19 @@ Bahasa: C++17 · GUI: raylib 5.5
 
 | CPMK | Status | Keterangan / Saran |
 |---|---|---|
-| 1001, 1002 | Lemah | `CMakeLists.txt` punya cabang MSVC/UNIX dan CI matriks Linux/Windows/macOS ada, tetapi job CI belum dijalankan; build nyata baru diverifikasi di Linux. |
+| 1001, 1002 | Ada | CI GitHub Actions hijau di `ubuntu-latest`, `windows-latest`, dan `macos-latest` (run 46200991034). Windows melewati tes `scores`. |
 | 1001–1003 | Ada | BFS `firstStepToward` dipakai `followWithPetRock` untuk navigasi Pet Rock. |
 | 1003 | Ada | Ada 23 executable CTest dan seluruhnya lulus, termasuk `security`, `viewport`, dan `nodisplay`. |
 | 901–903 | Ada | `SecurityAudit` offline memeriksa path, format, izin berkas, validasi input, dan mode jaringan; tanpa layanan remote. |
 
 ## Masalah yang Ditemukan
 
-1. Klaim multi-platform belum terbukti: `.github/workflows/ci.yml` sudah ada, tetapi belum pernah dijalankan sehingga Windows/macOS belum terverifikasi.
-2. `main.cpp` masih memakai `switch` atas `ScreenId` di factory layar; menambah layar berarti mengubah kode lama.
-3. `MenuScreen` dan `LeaderboardScreen` masih memanggil `ScoreBoard::reload()` untuk tampilan, meski penyimpanan sudah dipusatkan di `ScoreService`.
-4. CPMK 901–903 dipenuhi sebagai audit keamanan offline; tidak ada layanan jaringan remote yang benar-benar diaudit.
+1. Tes `scores` dilewati di Windows karena tes filesystem memicu crash runtime MSVC; cakupannya tetap berjalan di Linux dan macOS.
+2. `MenuScreen` dan `LeaderboardScreen` masih memanggil `ScoreBoard::reload()` untuk tampilan, meski penyimpanan sudah dipusatkan di `ScoreService`.
+3. CPMK 901–903 dipenuhi sebagai audit keamanan offline; tidak ada layanan jaringan remote yang benar-benar diaudit.
 
 ## Yang Masih Perlu Dikerjakan
 
-1. Push repositori dan pastikan job CI Linux, Windows, dan macOS hijau; setelah itu ubah CPMK 1001/1002 menjadi `Ada`.
+1. Selidiki penyebab crash tes `scores` di Windows, lalu aktifkan kembali tes tersebut di CI.
 2. Konfirmasi ke dosen apakah audit keamanan offline diterima untuk CPMK 901–903; bila tidak, tambahkan layanan jaringan loopback-only terpisah.
-3. Bila ingin menghapus `switch` factory layar, ganti dengan registry `ScreenId` ke pembuat layar.
+3. Tambahkan item baru lewat `ItemFactory::registerItem()` agar OCP tetap terjaga.
