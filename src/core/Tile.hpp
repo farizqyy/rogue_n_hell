@@ -13,7 +13,7 @@ class Tile {
   void setType(TileType type);
   bool isWalkable() const;
 
-  // Petak zona aman (ruang loot): musuh dilarang melangkah ke sini.
+  // Petak zona aman (ruang loot): peluru yang masuk akan dihapus.
   bool isSafe() const;
   void setSafe(bool safe);
 

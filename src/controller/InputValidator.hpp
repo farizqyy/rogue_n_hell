@@ -8,7 +8,7 @@ namespace rogue {
 
 // Validasi input pemain. Semua anggotanya statis (tidak perlu objek).
 // Dipanggil dari lapisan UI maupun GameController; galat berupa
-// InvalidInputException dengan pesan berbahasa Indonesia.
+// InvalidInputException dengan pesan berbahasa Inggris.
 struct InputValidator {
   // Membuang spasi, tab, dan baris baru di kedua ujung.
   static std::string trimName(const std::string& raw);

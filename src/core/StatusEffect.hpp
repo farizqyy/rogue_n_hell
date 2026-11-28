@@ -7,9 +7,7 @@
 
 namespace rogue {
 
-class Entity;
-
-// Kelas dasar ABSTRAK untuk efek status sementara (cegukan, dsb.).
+// Kelas dasar ABSTRAK untuk efek status sementara (hiccups, dsb.).
 // Setiap efek berlaku selama sejumlah detik lalu kedaluwarsa.
 class StatusEffect {
  public:
@@ -17,9 +15,6 @@ class StatusEffect {
   virtual ~StatusEffect() = default;
 
   virtual std::string name() const = 0;
-
-  // Dipanggil di awal giliran pemilik. Bawaan: tidak melakukan apa pun.
-  virtual void onTurnStart(Entity& owner);
 
   // Boleh mengubah arah gerak yang diminta. Dir::None berarti diam.
   virtual Dir modifyMove(Dir requested, Rng& rng) = 0;

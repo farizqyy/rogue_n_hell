@@ -225,7 +225,6 @@ void GameController::startRun(const std::string& name,
 
   active_ = false;
   over_ = false;
-  kills_ = 0;
   steps_ = 0;
   score_ = 0;
   difficulty_ = difficulty;
@@ -614,7 +613,6 @@ const std::string& GameController::fortune() const { return fortune_; }
 RunSummary GameController::summary() const {
   RunSummary s;
   s.depth = player().depth();
-  s.kills = kills_;
   s.steps = steps_;
   s.score = (difficulty_ == Difficulty::Sulit) ? score_ * 5 / 4 : score_;
   return s;

@@ -14,7 +14,7 @@ enum class ColorId {
   Dim,         // dinding (UI menggambarnya sebagai blok penuh)
   Yellow,      // tangga
   Cyan,        // pemain
-  Red,         // peluru (dan musuh lama bila ada)
+  Red,         // peluru
   Brown,       // Pet Rock
   LightGreen,  // peti
   DarkGreen    // lantai zona aman (latar hijau, glyph ' ')
@@ -41,21 +41,19 @@ std::vector<std::vector<Cell>> buildViewportAt(const GameController& controller,
 
 // Potongan peta seukuran viewW x viewH petak. Pemain, peluru, dan Pet Rock
 // TIDAK dimasukkan: ketiganya digambar terpisah di posisi piksel agar gerak
-// halus. Dinding '#', lantai kosong, tangga '>', Goblin 'g', Slime 's',
-// Ghost 'H', peti 'C'. Musuh selalu merah.
+// halus. Dinding '#', lantai kosong, tangga '>', peti 'C'.
 //   Lantai zona aman ' ' dengan ColorId::DarkGreen.
 std::vector<std::vector<Cell>> buildViewport(const GameController& controller,
                                              int viewW, int viewH);
 
-// Satu baris legenda: simbol di peta, warnanya, nama, dan apakah itu musuh.
+// Satu baris legenda: simbol di peta, warnanya, dan nama.
 struct LegendItem {
   char glyph;
   ColorId color;
   std::string label;
-  bool enemy;
 };
 
-// Daftar legenda tetap: Kamu, Peluru, Batu, Peti, Tangga, Zona aman, Tembok.
+// Daftar legenda tetap: You, Bullet, Rock, Chest, Stairs, Safe zone, Wall.
 std::vector<LegendItem> legend();
 
 }  // namespace rogue

@@ -10,14 +10,12 @@ namespace rogue {
 
 class Item;
 
-// Pemain. Gerakannya diatur GameController, jadi act() kosong.
+// Pemain. Gerakannya diatur GameController secara real-time.
 class Player : public Entity {
  public:
   static constexpr int kMaxHp = 20;
 
   Player(std::string name, Pos pos);
-
-  void act(Dungeon& dungeon, Rng& rng) override;
 
   // Posisi pecahan dalam satuan petak (titik tengah petak = +0.5).
   Vec2 body() const;

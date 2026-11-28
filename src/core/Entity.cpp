@@ -10,8 +10,6 @@ Entity::Entity(std::string name, int hp, Pos pos)
 
 Entity::~Entity() = default;
 
-std::string Entity::taunt() const { return ""; }
-
 void Entity::takeDamage(int amount) {
   hp_ = std::max(0, hp_ - std::max(0, amount));
 }

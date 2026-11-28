@@ -4,16 +4,13 @@
 #include <string>
 #include <vector>
 
-#include "core/Rng.hpp"
 #include "core/StatusEffect.hpp"
 #include "core/Types.hpp"
 
 namespace rogue {
 
-class Dungeon;
-
-// Kelas dasar ABSTRAK untuk semua makhluk di peta (pemain, musuh, Pet Rock).
-// Subkelas wajib mengimplementasikan act().
+// Kelas dasar untuk semua makhluk di peta (pemain, Pet Rock, peti).
+// Menyimpan state umum: nama, HP, posisi, dan status.
 class Entity {
  public:
   Entity(std::string name, int hp, Pos pos);
@@ -21,12 +18,6 @@ class Entity {
 
   Entity(const Entity&) = delete;
   Entity& operator=(const Entity&) = delete;
-
-  // Giliran entity ini. Polimorfik: tiap subkelas berperilaku berbeda.
-  virtual void act(Dungeon& dungeon, Rng& rng) = 0;
-
-  // Ejekan khas; bawaan kosong.
-  virtual std::string taunt() const;
 
   // Mengurangi hp (tidak di bawah 0). Damage negatif diabaikan.
   virtual void takeDamage(int amount);

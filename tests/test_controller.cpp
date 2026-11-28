@@ -20,7 +20,6 @@
 #include "controller/InputValidator.hpp"
 #include "core/Chest.hpp"
 #include "core/Dungeon.hpp"
-#include "core/Enemy.hpp"
 #include "core/Exceptions.hpp"
 #include "core/FortuneTeller.hpp"
 #include "core/GameEvent.hpp"
@@ -70,14 +69,6 @@ Pos petRockPos(const Dungeon& d) {
     if (dynamic_cast<const PetRock*>(e.get()) != nullptr) return e->pos();
   }
   return Pos{-1, -1};
-}
-
-int countEnemies(const Dungeon& d) {
-  int n = 0;
-  for (const auto& e : d.entities()) {
-    if (dynamic_cast<const Enemy*>(e.get()) != nullptr) ++n;
-  }
-  return n;
 }
 
 std::vector<Chest*> chestsOf(Dungeon& d) {
@@ -330,14 +321,13 @@ void testFortuneComesRightAfterSeeding() {
   CHECK_EQ(c.fortune(), expected);
 }
 
-void testInitialFloorHasNoEnemies() {
+void testInitialFloorSetup() {
   for (std::uint32_t seed = 1; seed <= 20; ++seed) {
     GameController c;
     c.startRun("Budi", std::to_string(seed), Difficulty::Normal);
     const Dungeon& d = c.dungeon();
     CHECK_EQ(d.width(), 40);
     CHECK_EQ(d.height(), 25);
-    CHECK_EQ(countEnemies(d), 0);
     CHECK_EQ(c.playerPos(), d.start());
     CHECK_EQ(c.playerBody().x, static_cast<float>(d.start().x) + 0.5f);
     CHECK_EQ(c.playerBody().y, static_cast<float>(d.start().y) + 0.5f);
@@ -951,7 +941,6 @@ void testDescendingStairsTriggersFloorChanged() {
   CHECK(c.floorSeed() != firstSeed);
   CHECK_EQ(recorder.count(EventType::FloorChanged), 1);
   CHECK_EQ(recorder.events.back().value, 2);
-  CHECK_EQ(countEnemies(c.dungeon()), 0);
   CHECK_EQ(manhattan(petRockPos(c.dungeon()), c.dungeon().start()), 1);
 }
 
@@ -960,7 +949,6 @@ struct Trace {
   std::string fortune;
   int score = 0;
   int depth = 0;
-  int kills = 0;
   int steps = 0;
   int hp = 0;
   bool over = false;
@@ -995,7 +983,6 @@ Trace play(const std::string& seedText, Difficulty difficulty) {
   const RunSummary s = c.summary();
   t.score = s.score;
   t.depth = s.depth;
-  t.kills = s.kills;
   t.steps = s.steps;
   t.hp = c.playerHp();
   t.over = c.isOver();
@@ -1016,7 +1003,6 @@ void expectSameTrace(const Trace& a, const Trace& b) {
   CHECK_EQ(a.fortune, b.fortune);
   CHECK_EQ(a.score, b.score);
   CHECK_EQ(a.depth, b.depth);
-  CHECK_EQ(a.kills, b.kills);
   CHECK_EQ(a.steps, b.steps);
   CHECK_EQ(a.hp, b.hp);
   CHECK_EQ(a.over, b.over);
@@ -1103,7 +1089,7 @@ int main() {
   testStartRunRejectsBadInput();
   testRunStartedEventAndPlayerName();
   testFortuneComesRightAfterSeeding();
-  testInitialFloorHasNoEnemies();
+  testInitialFloorSetup();
   testContinuousMovement();
   testDiagonalIsNormalized();
   testNeverEntersWall();

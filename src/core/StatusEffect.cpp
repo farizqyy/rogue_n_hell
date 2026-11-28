@@ -6,8 +6,6 @@ namespace rogue {
 
 StatusEffect::StatusEffect(float seconds) : remaining_(std::max(0.0f, seconds)) {}
 
-void StatusEffect::onTurnStart(Entity&) {}
-
 bool StatusEffect::expired() const { return remaining_ <= 0.0f; }
 
 float StatusEffect::remaining() const { return remaining_; }

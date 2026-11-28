@@ -16,12 +16,9 @@
 #include "core/Chest.hpp"
 #include "core/Dungeon.hpp"
 #include "core/Exceptions.hpp"
-#include "core/Ghost.hpp"
-#include "core/Goblin.hpp"
 #include "core/PetRock.hpp"
 #include "core/Potion.hpp"
 #include "core/Player.hpp"
-#include "core/Slime.hpp"
 #include "core/Tile.hpp"
 #include "core/Types.hpp"
 #include "ui/Viewport.hpp"
@@ -243,33 +240,22 @@ void testStairsGlyphIsYellow() {
   CHECK(cell.color == ColorId::Yellow);
 }
 
-void testEntityGlyphsAndColors() {
+void testPlayerAndRockAreNotInStaticGrid() {
   GameController c;
   c.startRun("Budi", "5", Difficulty::Normal);
   removeAllButPlayer(c);
   Dungeon& d = mutableDungeon(c);
   playerOf(c).setPos(Pos{20, 12});  // di tengah: viewport mulai di (8, 5)
 
-  d.add(std::make_unique<Goblin>(Pos{21, 12}));
-  d.add(std::make_unique<Slime>(Pos{22, 12}));
-  d.add(std::make_unique<Ghost>(Pos{23, 12}));
   d.add(std::make_unique<PetRock>(Pos{19, 12}));
 
   const auto grid = buildViewport(c, kViewW, kViewH);
   // Kolom viewport = posisi dunia - 8; baris = 12 - 5 = 7.
-  const Cell& goblin = cellAt(grid, 21 - 8, 7);
-  const Cell& slime = cellAt(grid, 22 - 8, 7);
-  const Cell& ghost = cellAt(grid, 23 - 8, 7);
   const Cell& rock = cellAt(grid, 19 - 8, 7);
-
-  CHECK_EQ(goblin.glyph, 'g');
-  CHECK(goblin.color == ColorId::Red);
-  CHECK_EQ(slime.glyph, 's');
-  CHECK(slime.color == ColorId::Red);
-  CHECK_EQ(ghost.glyph, 'H');
-  CHECK(ghost.color == ColorId::Red);
-  // Pet Rock digambar terpisah di posisi body (gerak halus), bukan di grid.
+  const Cell& player = cellAt(grid, 20 - 8, 7);
+  // Pet Rock dan pemain digambar terpisah di posisi body (gerak halus).
   CHECK(rock.glyph != 'o');
+  CHECK(player.glyph != '@');
 }
 
 void testNoDotsAnywhereInViewport() {
@@ -309,18 +295,10 @@ void testChestGlyphAndSafeFloorColor() {
 void testLegend() {
   const std::vector<LegendItem> items = legend();
   CHECK(!items.empty());
-  int enemies = 0;
   for (const LegendItem& item : items) {
     CHECK(!item.label.empty());
     CHECK(item.glyph != ' ' || item.color == ColorId::DarkGreen);  // zona aman: kotak latar
-    if (item.enemy) {
-      ++enemies;
-      CHECK(item.color == ColorId::Red);
-    } else {
-      CHECK(item.color != ColorId::Red);
-    }
   }
-  CHECK_EQ(enemies, 1);  // Bullet
 
   auto has = [&](char glyph, ColorId color, const std::string& label) {
     for (const LegendItem& item : items) {
@@ -365,14 +343,15 @@ void testDeadEntitiesAreNotDrawn() {
   Dungeon& d = mutableDungeon(c);
   playerOf(c).setPos(Pos{20, 12});
 
-  Entity& dead = d.add(std::make_unique<Goblin>(Pos{21, 12}));
+  Entity& dead = d.add(std::make_unique<Chest>(
+      Pos{21, 12}, std::vector<std::shared_ptr<Item>>{}));
   dead.takeDamage(100);
-  d.add(std::make_unique<Ghost>(Pos{20, 12}));  // di petak pemain
+  d.add(std::make_unique<Chest>(Pos{20, 12},
+                                std::vector<std::shared_ptr<Item>>{}));
 
   const auto grid = buildViewport(c, kViewW, kViewH);
-  CHECK_EQ(findGlyph(grid, 'g').count, 0);  // yang mati tidak digambar
-  CHECK_EQ(cellAt(grid, 12, 7).glyph, 'H');  // pemain tidak lagi menutupi
-  CHECK_EQ(findGlyph(grid, 'H').count, 1);
+  CHECK_EQ(findGlyph(grid, 'C').count, 1);  // yang mati tidak digambar
+  CHECK_EQ(cellAt(grid, 12, 7).glyph, 'C');
 }
 
 void testViewportLargerThanMapIsPadded() {
@@ -407,7 +386,7 @@ int main() {
   testOriginCentersAndClamps();
   testTilesAreDrawnWithGlyphsAndColors();
   testStairsGlyphIsYellow();
-  testEntityGlyphsAndColors();
+  testPlayerAndRockAreNotInStaticGrid();
   testNoDotsAnywhereInViewport();
   testChestGlyphAndSafeFloorColor();
   testLegend();

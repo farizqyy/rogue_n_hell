@@ -16,7 +16,7 @@ void testPalette() {
   CHECK(colorOf(ColorId::Dim) == (Rgb{110, 138, 146}));    // dinding + teks redup
   CHECK(colorOf(ColorId::Yellow) == (Rgb{156, 122, 28}));
   CHECK(colorOf(ColorId::Cyan) == (Rgb{58, 124, 165}));    // pemain: biru laut
-  CHECK(colorOf(ColorId::Red) == (Rgb{181, 71, 58}));      // musuh: terakota
+  CHECK(colorOf(ColorId::Red) == (Rgb{181, 71, 58}));      // peluru: terakota
   CHECK(colorOf(ColorId::Brown) == (Rgb{154, 107, 63}));
   CHECK(colorOf(ColorId::LightGreen) == (Rgb{78, 143, 74}));
   CHECK(colorOf(ColorId::DarkGreen) == (Rgb{168, 203, 160}));  // zona aman: lumut muda

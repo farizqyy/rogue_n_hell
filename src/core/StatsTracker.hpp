@@ -9,8 +9,8 @@
 namespace rogue {
 
 // Pengamat yang menghitung statistik absurd satu run.
-// Kunci: "langkah", "meter_fiktif" (3 per langkah), "ragu_ragu" (jumlah
-// Waited), "tabrak_tembok". Semua kembali ke 0 saat RunStarted.
+// Kunci: "langkah", "meter_fiktif" (3 per langkah), dan "tabrak_tembok".
+// Semua kembali ke 0 saat RunStarted.
 class StatsTracker : public IGameObserver {
  public:
   StatsTracker();

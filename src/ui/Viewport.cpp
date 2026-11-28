@@ -7,11 +7,8 @@
 #include "core/Chest.hpp"
 #include "core/Dungeon.hpp"
 #include "core/Entity.hpp"
-#include "core/Ghost.hpp"
-#include "core/Goblin.hpp"
 #include "core/PetRock.hpp"
 #include "core/Player.hpp"
-#include "core/Slime.hpp"
 #include "core/Tile.hpp"
 
 namespace rogue {
@@ -32,21 +29,6 @@ Cell cellForTile(const Tile& tile) {
 }
 
 Cell cellForEntity(const Entity& entity) {
-  if (dynamic_cast<const Player*>(&entity) != nullptr) {
-    return Cell{'@', ColorId::Cyan};
-  }
-  if (dynamic_cast<const Goblin*>(&entity) != nullptr) {
-    return Cell{'g', ColorId::Red};
-  }
-  if (dynamic_cast<const Slime*>(&entity) != nullptr) {
-    return Cell{'s', ColorId::Red};
-  }
-  if (dynamic_cast<const Ghost*>(&entity) != nullptr) {
-    return Cell{'H', ColorId::Red};
-  }
-  if (dynamic_cast<const PetRock*>(&entity) != nullptr) {
-    return Cell{'o', ColorId::Brown};
-  }
   if (dynamic_cast<const Chest*>(&entity) != nullptr) {
     return Cell{'C', ColorId::LightGreen};
   }
@@ -98,8 +80,8 @@ std::vector<std::vector<Cell>> buildViewportAt(const GameController& controller,
     }
   }
 
-  // Lapisan 2: entity statis (peti dan musuh lama bila ada). Pet Rock dan
-  // pemain digambar terpisah di posisi body agar geraknya halus.
+  // Lapisan 2: entity statis (peti). Pet Rock dan pemain digambar terpisah di
+  // posisi body agar geraknya halus.
   auto draw = [&](const Entity& entity) {
     const int x = entity.pos().x - origin.x;
     const int y = entity.pos().y - origin.y;
@@ -128,13 +110,13 @@ std::vector<std::vector<Cell>> buildViewport(const GameController& controller,
 
 std::vector<LegendItem> legend() {
   return {
-      {'@', ColorId::Cyan, "You", false},
-      {'*', ColorId::Red, "Bullet", true},
-      {'o', ColorId::Brown, "Rock", false},
-      {'C', ColorId::LightGreen, "Chest", false},
-      {'>', ColorId::Yellow, "Stairs", false},
-      {' ', ColorId::DarkGreen, "Safe zone", false},
-      {'#', ColorId::Dim, "Wall", false},
+      {'@', ColorId::Cyan, "You"},
+      {'*', ColorId::Red, "Bullet"},
+      {'o', ColorId::Brown, "Rock"},
+      {'C', ColorId::LightGreen, "Chest"},
+      {'>', ColorId::Yellow, "Stairs"},
+      {' ', ColorId::DarkGreen, "Safe zone"},
+      {'#', ColorId::Dim, "Wall"},
   };
 }
 

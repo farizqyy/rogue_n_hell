@@ -135,7 +135,6 @@ void GameOverScreen::draw(ICanvas& canvas) const {
     const char* key;
   } stats[] = {{"  Steps                : ", "langkah"},
                {"  Distance (fake m)    : ", "meter_fiktif"},
-               {"  Times hesitated      : ", "ragu_ragu"},
                {"  Times hit a wall     : ", "tabrak_tembok"}};
   for (const auto& st : stats) {
     canvas.text(theme::fit(canvas, st.label + std::to_string(context_.stats.get(st.key)), kTextSize,

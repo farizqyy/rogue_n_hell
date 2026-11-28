@@ -16,7 +16,7 @@ const char* const kFortunes[] = {
     "Your luck today is three centimeters tall. Watch your step.",
     "You will win big, as long as your opponent gives up out of boredom.",
     "Today's fortune is taking a break. Please come back tomorrow.",
-    "A slime will greet you politely, then charge you for parking.",
+    "A bullet will greet you politely, then charge you for parking.",
     "Money flows toward you, unfortunately into someone else's wallet.",
     "The Pet Rock holds a great secret. Sadly it is a rock and cannot tell you.",
     "Avoid turning left today. Or right. Or going straight. Standing still might be safe.",

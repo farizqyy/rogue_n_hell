@@ -11,7 +11,6 @@ StatsTracker::StatsTracker() { reset(); }
 void StatsTracker::reset() {
   stats_ = {{"langkah", 0},
             {"meter_fiktif", 0},
-            {"ragu_ragu", 0},
             {"tabrak_tembok", 0}};
 }
 
@@ -23,9 +22,6 @@ void StatsTracker::onEvent(const GameEvent& event) {
     case EventType::Moved:
       ++stats_["langkah"];
       stats_["meter_fiktif"] += kFictionalMetersPerStep;
-      break;
-    case EventType::Waited:
-      ++stats_["ragu_ragu"];
       break;
     case EventType::WallBump:
       ++stats_["tabrak_tembok"];

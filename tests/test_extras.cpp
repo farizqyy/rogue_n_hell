@@ -1,7 +1,5 @@
-// Tes fitur "tidak berguna": Achievement (+3 konkret), StatsTracker,
-// TitleGenerator.
+// Tes fitur tambahan: Achievement, StatsTracker, dan TitleGenerator.
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -11,15 +9,11 @@
 #include "check.hpp"
 #include "controller/GameController.hpp"
 #include "core/Achievement.hpp"
-#include "core/Dungeon.hpp"
 #include "core/GameEvent.hpp"
 #include "core/IGameObserver.hpp"
-#include "core/Pacifist.hpp"
 #include "core/Rng.hpp"
-#include "core/SlimeVictim.hpp"
 #include "core/StatsTracker.hpp"
 #include "core/TitleGenerator.hpp"
-#include "core/Types.hpp"
 #include "core/WallBumper.hpp"
 
 using namespace rogue;
@@ -29,8 +23,6 @@ static_assert(std::is_abstract_v<Achievement>, "Achievement harus abstrak");
 static_assert(std::is_base_of_v<IGameObserver, Achievement>,
               "Achievement harus turunan IGameObserver");
 static_assert(!std::is_abstract_v<WallBumper>, "WallBumper harus konkret");
-static_assert(!std::is_abstract_v<SlimeVictim>, "SlimeVictim harus konkret");
-static_assert(!std::is_abstract_v<Pacifist>, "Pacifist harus konkret");
 
 namespace {
 
@@ -66,7 +58,6 @@ void testWallBumper() {
   // Event lain tidak dihitung.
   WallBumper other;
   feed(other, EventType::Moved, 200);
-  feed(other, EventType::Waited, 200, "diam");
   CHECK(!other.unlocked());
 
   // Hitungan berlaku per run.
@@ -77,65 +68,16 @@ void testWallBumper() {
   CHECK(!perRun.unlocked());
 }
 
-void testSlimeVictim() {
-  SlimeVictim a;
-  CHECK_EQ(a.title(), std::string("Died to a slime"));
-  CHECK(!a.unlocked());
-
-  feed(a, EventType::PlayerDied, 1, "Goblin");
-  feed(a, EventType::PlayerDied, 1, "Ghost");
-  CHECK(!a.unlocked());
-
-  // Event selain PlayerDied dengan detail "Slime" tidak berarti apa-apa.
-  feed(a, EventType::Attacked, 5, "Slime");
-  CHECK(!a.unlocked());
-
-  feed(a, EventType::PlayerDied, 1, "Slime");
-  CHECK(a.unlocked());
-
-  runStarted(a);
-  CHECK(!a.unlocked());
-}
-
-void testPacifist() {
-  Pacifist a;
-  CHECK_EQ(a.title(), std::string("Wait 20 times for no reason"));
-  CHECK(!a.unlocked());
-
-  // Hanya Waited dengan detail "diam" yang dihitung.
-  feed(a, EventType::Waited, 100, "tertahan");
-  CHECK(!a.unlocked());
-
-  feed(a, EventType::Waited, 19, "diam");
-  CHECK(!a.unlocked());
-  feed(a, EventType::Waited, 1, "diam");
-  CHECK(a.unlocked());
-
-  runStarted(a);
-  CHECK(!a.unlocked());
-  feed(a, EventType::Waited, 19, "diam");
-  CHECK(!a.unlocked());
-}
-
 void testAchievementsThroughBasePointers() {
   std::vector<std::unique_ptr<Achievement>> all;
   all.push_back(std::make_unique<WallBumper>());
-  all.push_back(std::make_unique<SlimeVictim>());
-  all.push_back(std::make_unique<Pacifist>());
 
-  std::set<std::string> titles;
-  for (const auto& a : all) {
-    CHECK(!a->title().empty());
-    titles.insert(a->title());
-  }
-  CHECK_EQ(titles.size(), static_cast<std::size_t>(3));
+  for (const auto& a : all) CHECK(!a->title().empty());
 
-  // Semua menerima event yang sama lewat antarmuka IGameObserver.
+  // Achievement menerima event lewat antarmuka IGameObserver.
   for (const auto& a : all) {
     IGameObserver& observer = *a;
     feed(observer, EventType::WallBump, 50);
-    feed(observer, EventType::PlayerDied, 1, "Slime");
-    feed(observer, EventType::Waited, 20, "diam");
   }
   for (const auto& a : all) CHECK(a->unlocked());
 
@@ -149,10 +91,9 @@ void testStatsTracker() {
   StatsTracker stats;
 
   // Semua kunci ada sejak awal, bernilai 0.
-  CHECK_EQ(stats.stats().size(), static_cast<std::size_t>(4));
+  CHECK_EQ(stats.stats().size(), static_cast<std::size_t>(3));
   CHECK_EQ(stats.get("langkah"), 0);
   CHECK_EQ(stats.get("meter_fiktif"), 0);
-  CHECK_EQ(stats.get("ragu_ragu"), 0);
   CHECK_EQ(stats.get("tabrak_tembok"), 0);
   CHECK_EQ(stats.get("kunci_tidak_ada"), 0);
 
@@ -160,25 +101,18 @@ void testStatsTracker() {
   CHECK_EQ(stats.get("langkah"), 2);
   CHECK_EQ(stats.get("meter_fiktif"), 6);  // 3 per langkah
 
-  feed(stats, EventType::Waited, 1, "diam");
-  feed(stats, EventType::Waited, 2, "tertahan");
-  CHECK_EQ(stats.get("ragu_ragu"), 3);  // semua Waited
-
   feed(stats, EventType::WallBump, 4);
   CHECK_EQ(stats.get("tabrak_tembok"), 4);
 
   // Event lain tidak mengubah apa pun.
-  feed(stats, EventType::Attacked, 5, "Goblin");
-  feed(stats, EventType::EnemyDied, 5, "Goblin");
+  feed(stats, EventType::Attacked, 5, "Bullet");
   CHECK_EQ(stats.get("langkah"), 2);
-  CHECK_EQ(stats.get("ragu_ragu"), 3);
-  CHECK_EQ(stats.stats().size(), static_cast<std::size_t>(4));
+  CHECK_EQ(stats.stats().size(), static_cast<std::size_t>(3));
 
   // RunStarted mereset semuanya.
   runStarted(stats);
   CHECK_EQ(stats.get("langkah"), 0);
   CHECK_EQ(stats.get("meter_fiktif"), 0);
-  CHECK_EQ(stats.get("ragu_ragu"), 0);
   CHECK_EQ(stats.get("tabrak_tembok"), 0);
 }
 
@@ -252,31 +186,25 @@ void testTitleGenerator() {
   CHECK(ascii);
 }
 
-// --- Integrasi dengan GameController -----------------------------------------
+// --- Integrasi dengan GameController ----------------------------------------
 
 class Counter : public IGameObserver {
  public:
   void onEvent(const GameEvent& event) override {
     if (event.type == EventType::Moved) ++moved;
-    if (event.type == EventType::Waited) ++waited;
     if (event.type == EventType::WallBump) ++bumps;
   }
   int moved = 0;
-  int waited = 0;
   int bumps = 0;
 };
 
 void testObserversWorkWithController() {
   GameController c;
   StatsTracker stats;
-  Pacifist pacifist;
   WallBumper bumper;
-  SlimeVictim victim;
   Counter counter;
   c.addObserver(&stats);
-  c.addObserver(&pacifist);
   c.addObserver(&bumper);
-  c.addObserver(&victim);
   c.addObserver(&counter);
 
   c.startRun("Budi", "15", Difficulty::Mudah);
@@ -292,27 +220,19 @@ void testObserversWorkWithController() {
   CHECK(counter.bumps > 0);
   CHECK_EQ(stats.get("langkah"), counter.moved);
   CHECK_EQ(stats.get("meter_fiktif"), counter.moved * 3);
-  CHECK_EQ(stats.get("ragu_ragu"), counter.waited);  // real-time: tidak ada Waited
   CHECK_EQ(stats.get("tabrak_tembok"), counter.bumps);
   CHECK_EQ(stats.get("langkah"), c.summary().steps);
 
-  // Achievement lama tidak terbuka karena musuh/menunggu tidak ada.
-  CHECK(!pacifist.unlocked());
-  CHECK(!bumper.unlocked());
-  CHECK(!victim.unlocked());
-
   // Run baru menutup lagi achievement dan menolkan statistik.
   c.startRun("Budi", "15", Difficulty::Mudah);
-  CHECK(!pacifist.unlocked());
-  CHECK_EQ(stats.get("ragu_ragu"), 0);
+  CHECK(!bumper.unlocked());
+  CHECK_EQ(stats.get("langkah"), 0);
 }
 
 }  // namespace
 
 int main() {
   testWallBumper();
-  testSlimeVictim();
-  testPacifist();
   testAchievementsThroughBasePointers();
   testStatsTracker();
   testTitleGenerator();

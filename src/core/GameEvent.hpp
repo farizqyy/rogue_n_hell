@@ -7,9 +7,7 @@ namespace rogue {
 enum class EventType {
   Moved,
   WallBump,
-  Waited,
   Attacked,
-  EnemyDied,
   PlayerDied,
   StatusApplied,
   FloorChanged,
@@ -20,12 +18,10 @@ enum class EventType {
 // Kejadian di dalam game yang dikirim ke para pengamat (Observer).
 //   Moved         : -
 //   WallBump      : -
-//   Waited        : detail "diam" (diminta pemain) atau "tertahan" (dibatalkan status)
 //   Attacked      : detail nama penyerang, value damage
-//   EnemyDied     : detail nama musuh
 //   PlayerDied    : detail nama penyerang
 //   StatusApplied : detail nama status
-//   FloorChanged  : value nomor lantai baru
+//   FloorChanged  : detail kosong, value nomor lantai baru
 //   ChestOpened   : detail nama item (dipisah koma), value jumlah item
 //   RunStarted    : detail nama pemain
 struct GameEvent {

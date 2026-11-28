@@ -3,6 +3,8 @@
 Roguelike bullet hell real-time dengan antarmuka grafis (jendela 960x680). Proyek UAS Pemrograman Berorientasi Objek.
 Bahasa C++17, UI memakai [raylib](https://github.com/raysan5/raylib) 5.5 (ringan, diunduh otomatis oleh CMake), build dengan CMake.
 
+Dokumentasi kode lengkap (arsitektur, diagram kelas, SOLID, pola desain, tes, dan pemetaan rubrik): [docs/DOKUMENTASI_KODE.md](docs/DOKUMENTASI_KODE.md).
+
 ## Cara bermain
 
 Jelajahi lantai berbentuk labirin, hindari peluru, buka peti, dan turun lewat tangga `>`.
@@ -78,7 +80,7 @@ Event handler UI tidak berisi logika bisnis; setiap tombol hanya memanggil satu 
 ## Pemetaan rubrik ke kelas
 
 ### Kelas domain (minimal 6)
-`Dungeon`, `Tile`, `Entity`, `Player`, `Enemy`, `Goblin`, `Slime`, `Ghost`, `PetRock`, `Chest`, `Item`, `Potion`, `Scroll`, `StatusEffect`, `Hiccups`, `Overconfident`, `Achievement`, `StatsTracker`, `ScoreBoard`.
+`Dungeon`, `Tile`, `Entity`, `Player`, `PetRock`, `Chest`, `Item`, `Potion`, `Scroll`, `StatusEffect`, `Hiccups`, `Overconfident`, `Achievement`, `WallBumper`, `BulletField`, `BulletPattern`, `StatsTracker`, `ScoreBoard`.
 
 ### Relasi antar kelas
 | Relasi | Contoh |
@@ -91,19 +93,19 @@ Event handler UI tidak berisi logika bisnis; setiap tombol hanya memanggil satu 
 | Prinsip | Bukti |
 |---|---|
 | Enkapsulasi | Data private/protected dengan akses lewat method, mis. `Entity` (HP lewat `takeDamage`), `Dungeon` (grid tidak terbuka) |
-| Inheritance | `Entity` -> `Player`, `Enemy`, `PetRock`, `Chest`; `Enemy` -> `Goblin`, `Slime`, `Ghost`; `Item` -> `Potion`, `Scroll`; `StatusEffect` -> `Hiccups`, `Overconfident`; `Achievement` -> `WallBumper`, `SlimeVictim`, `Pacifist` |
-| Polimorfisme | `act()`, `taunt()`, `takeDamage()`, `use()`, `onEvent()` dipanggil lewat pointer/referensi kelas dasar |
+| Inheritance | `Entity` -> `Player`, `PetRock`, `Chest`; `Item` -> `Potion`, `Scroll`; `StatusEffect` -> `Hiccups`, `Overconfident`; `Achievement` -> `WallBumper`; `BulletPattern` -> Rain/Sweep/Spiral/Cross |
+| Polimorfisme | `takeDamage()`, `use()`, `modifyMove()`, `onEvent()`, `update()` dipanggil lewat pointer/referensi kelas dasar |
 
 ### Kelas abstrak dan interface
-- Kelas abstrak: `Entity`, `Enemy`, `StatusEffect`, `Item`, `Achievement`.
+- Kelas abstrak: `Item`, `StatusEffect`, `Achievement`, `BulletPattern`.
 - Interface (semua method murni virtual): `IUsable`, `IGameObserver`, `IScoreStore`, `IScreen`, `ICanvas`, `IMusicPlayer`.
 
 ### SOLID
 | Prinsip | Penerapan |
 |---|---|
 | S | `InputValidator` hanya memvalidasi; `DungeonGenerator` hanya membangun peta; `Viewport` hanya menyusun grid tampilan; `MusicLibrary` hanya memindai folder; `ShuffleQueue` hanya mengatur urutan lagu |
-| O | Musuh, item, status, achievement baru cukup subclass baru tanpa mengubah `GameController` |
-| L | Semua `Enemy` bisa dipakai di tempat `Enemy`; semua `IScoreStore` bisa dipakai `ScoreBoard` |
+| O | Item, status, achievement, dan pola peluru baru cukup subclass/implementasi baru tanpa mengubah pemanggil utama |
+| L | Semua `IScoreStore` bisa dipakai `ScoreBoard`; semua `IScreen` bisa dikelola `ScreenManager`; semua `Entity` bisa disimpan `Dungeon` |
 | I | Interface kecil: `IUsable` (satu method), `IGameObserver`, `IScoreStore`, `IScreen` |
 | D | `ScoreBoard` bergantung pada `IScoreStore`, bukan `FileScoreStore`; `Rng` dan observer disuntikkan; layar bergantung pada `GameController`, bukan sebaliknya; `main` memakai `IMusicPlayer`, bukan `MiniaudioPlayer` langsung |
 
@@ -126,7 +128,8 @@ Layar menangkapnya dan menampilkan pesan, bukan crash. Contoh: input nama salah,
 ## Pengujian
 
 Dua puluh dua executable uji, dijalankan `ctest`: smoke, seed, dungeon, generator, entities, status_items, controller, extras, scores, music, bullets, viewport, canvas, screenmanager, gamescreen, menuscreen, gameover, leaderboard, player, platform, nodisplay.
-- Layar (`gamescreen`, `menuscreen`, `gameover`, `screenmanager`) diuji dengan `RecordingCanvas`, kanvas palsu yang mencatat panggilan gambar: tanpa jendela, tanpa display.
+- Layar (`gamescreen`, `menuscreen`, `gameover`, `leaderboard`, `screenmanager`) diuji dengan `RecordingCanvas`, kanvas palsu yang mencatat panggilan gambar: tanpa jendela, tanpa display.
+- `entities` menguji `Entity`, `Player`, `PetRock`, `Chest`, dan query entity pada `Dungeon`.
 - `music` menguji `ShuffleQueue`, `MusicLibrary`, `NullMusicPlayer`; `player` menguji `MiniaudioPlayer` dengan backend null miniaudio (tanpa speaker).
 - `platform` menggambar layar sungguhan ke jendela tersembunyi dan butuh display; tanpa display tes melaporkan SKIP. Jalankan `xvfb-run -a ctest --test-dir build -R platform` di mesin headless.
 - `nodisplay` memastikan game tanpa display keluar dengan kode 1 dan pesan galat, bukan crash.

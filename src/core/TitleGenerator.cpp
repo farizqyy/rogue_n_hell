@@ -14,10 +14,10 @@ const std::vector<std::string>& tier(int index) {
       // skor < 50
       {"Sidewalk Explorer", "Lost Dungeon Guest", "Hopeful Beginner"},
       // skor < 150
-      {"Part-Time Goblin Hunter", "Energy-Saving Adventurer",
+      {"Part-Time Bullet Dodger", "Energy-Saving Adventurer",
        "Experienced Wall Bumper"},
       // skor < 400
-      {"Sewer Knight", "Amateur Slime Slayer", "Emergency Stair Warrior"},
+      {"Tunnel Knight", "Amateur Bullet Weaver", "Emergency Stair Warrior"},
       // skor >= 400
       {"Coffee Shop Legend", "Discount Dungeon King",
        "Ruler of the Endless Stairs"},

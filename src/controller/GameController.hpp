@@ -24,11 +24,11 @@ class Player;
 
 enum class Difficulty { Mudah, Normal, Sulit };
 
-// Ringkasan satu run. score = (depth - 1) * 100 + steps, dikali 1,25 di Sulit.
+// Ringkasan satu run. score = langkah + bonus lantai/item - penalti, dikali
+// 1,25 di difficulty Hard.
 struct RunSummary {
   int score = 0;
   int depth = 1;
-  int kills = 0;  // dipertahankan untuk antarmuka lama; selalu 0
   int steps = 0;
 };
 
@@ -113,7 +113,6 @@ class GameController {
   Difficulty difficulty_ = Difficulty::Normal;
   std::uint32_t runSeed_ = 0;
   std::uint32_t floorSeed_ = 0;
-  int kills_ = 0;
   int steps_ = 0;
   int score_ = 0;
   bool active_ = false;

@@ -141,10 +141,6 @@ void testStatusesOnEntityViaBasePointer() {
   CHECK_EQ(first.name(), std::string("Hiccups"));
   CHECK_EQ(second.name(), std::string("Overconfident"));
 
-  // onTurnStart bawaan tidak mengubah entity.
-  first.onTurnStart(player);
-  CHECK_EQ(player.hp(), Player::kMaxHp);
-
   const Player& view = player;
   CHECK_EQ(view.statuses().size(), static_cast<std::size_t>(2));
 }

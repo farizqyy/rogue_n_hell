@@ -13,7 +13,7 @@ Rgb colorOf(ColorId id) {
     case ColorId::Cyan:
       return {58, 124, 165};  // biru laut (pemain)
     case ColorId::Red:
-      return {181, 71, 58};  // terakota (musuh)
+      return {181, 71, 58};  // terakota (peluru)
     case ColorId::Brown:
       return {154, 107, 63};  // cokelat tanah
     case ColorId::LightGreen:

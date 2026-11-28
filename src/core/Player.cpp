@@ -11,8 +11,6 @@ Player::Player(std::string name, Pos pos)
       body_{static_cast<float>(pos.x) + 0.5f,
             static_cast<float>(pos.y) + 0.5f} {}
 
-void Player::act(Dungeon&, Rng&) {}
-
 Vec2 Player::body() const { return body_; }
 
 void Player::setBody(Vec2 body) {
