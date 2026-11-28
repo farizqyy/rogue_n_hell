@@ -6,10 +6,12 @@
 #include "RecordingCanvas.hpp"
 #include "check.hpp"
 #include "controller/GameController.hpp"
+#include "controller/ScoreService.hpp"
 #include "core/Achievement.hpp"
 #include "core/Exceptions.hpp"
 #include "core/IScoreStore.hpp"
 #include "core/Player.hpp"
+#include "core/Rng.hpp"
 #include "core/ScoreBoard.hpp"
 #include "core/StatsTracker.hpp"
 #include "ui/AppContext.hpp"
@@ -67,7 +69,7 @@ struct Fixture {
     context.lastName = "Tester";
   }
   Player& me() {
-    return static_cast<Player&>(*const_cast<Dungeon&>(controller.dungeon()).player());
+    return *const_cast<Dungeon&>(controller.dungeon()).player();
   }
   ScreenId next() {
     screens.applyPending();
@@ -76,11 +78,13 @@ struct Fixture {
 
   GameController controller;
   ScoreBoard board;
+  Rng rng{1};
+  ScoreService scores{board, rng};
   StatsTracker stats;
   std::vector<std::unique_ptr<Achievement>> achievements;
   ScreenManager screens;
   std::vector<ScreenId> requested;
-  AppContext context{controller, board, screens, stats, achievements,
+  AppContext context{controller, board, scores, screens, stats, achievements,
                      "", Difficulty::Normal, {}, ""};
 };
 
@@ -213,6 +217,7 @@ void testFailingStoreShowsMessage() {
   GameOverScreen screen(fx.context);
   const RecordingCanvas canvas = render(screen);
   CHECK(canvas.hasText("! Failed to save score."));
+  CHECK(canvas.hasText("(empty)"));  // entri gagal simpan tidak ditampilkan
   CHECK(canvas.allInside(kW, kH));
 }
 

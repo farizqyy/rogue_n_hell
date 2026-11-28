@@ -9,8 +9,10 @@
 
 #include "check.hpp"
 #include "controller/GameController.hpp"
+#include "controller/ScoreService.hpp"
 #include "core/Achievement.hpp"
 #include "core/FileScoreStore.hpp"
+#include "core/Rng.hpp"
 #include "core/ScoreBoard.hpp"
 #include "core/StatsTracker.hpp"
 #include "platform/RaylibCanvas.hpp"
@@ -43,10 +45,12 @@ int main() {
   GameController controller;
   FileScoreStore store("test_platform_scores.txt");
   ScoreBoard board(store);
+  Rng rng{1};
+  ScoreService scores{board, rng};
   StatsTracker stats;
   std::vector<std::unique_ptr<Achievement>> achievements;
   ScreenManager screens;
-  AppContext context{controller, board, screens, stats, achievements,
+  AppContext context{controller, board, scores, screens, stats, achievements,
                      "", Difficulty::Normal, [] {}, "Music: 1 track"};
   controller.startRun("Tester", "7", Difficulty::Mudah);
 

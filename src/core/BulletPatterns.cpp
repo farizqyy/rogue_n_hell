@@ -206,23 +206,43 @@ class CrossPattern : public BulletPattern {
   float next_;
 };
 
+using PatternCreator = std::unique_ptr<BulletPattern> (*)(
+    std::uint32_t, const BulletTuning&);
+
+std::unique_ptr<BulletPattern> makeRain(std::uint32_t seed,
+                                        const BulletTuning& tuning) {
+  return std::make_unique<RainPattern>(seed, tuning);
+}
+
+std::unique_ptr<BulletPattern> makeSweep(std::uint32_t seed,
+                                         const BulletTuning& tuning) {
+  return std::make_unique<SweepPattern>(seed, tuning);
+}
+
+std::unique_ptr<BulletPattern> makeSpiral(std::uint32_t seed,
+                                          const BulletTuning& tuning) {
+  return std::make_unique<SpiralPattern>(seed, tuning);
+}
+
+std::unique_ptr<BulletPattern> makeCross(std::uint32_t seed,
+                                         const BulletTuning& tuning) {
+  return std::make_unique<CrossPattern>(seed, tuning);
+}
+
+// Registry pola: menambah pola baru cukup menambah satu entri di sini.
+constexpr PatternCreator kPatternCreators[] = {makeRain, makeSweep, makeSpiral,
+                                               makeCross};
+constexpr std::uint32_t kPatternCount =
+    sizeof(kPatternCreators) / sizeof(kPatternCreators[0]);
+
 }  // namespace
 
 std::unique_ptr<BulletPattern> makeBulletPattern(
     std::uint32_t runSeed, int depth, const BulletTuning& tuning) {
   const std::uint32_t family =
-      (mixSeed(runSeed, 0xB17E7u) + static_cast<std::uint32_t>(depth)) % 4u;
-  const std::uint32_t seed = makeFloorSeed(runSeed, depth);
-  switch (family) {
-    case 0:
-      return std::make_unique<RainPattern>(seed, tuning);
-    case 1:
-      return std::make_unique<SweepPattern>(seed, tuning);
-    case 2:
-      return std::make_unique<SpiralPattern>(seed, tuning);
-    default:
-      return std::make_unique<CrossPattern>(seed, tuning);
-  }
+      (mixSeed(runSeed, 0xB17E7u) + static_cast<std::uint32_t>(depth)) %
+      kPatternCount;
+  return kPatternCreators[family](makeFloorSeed(runSeed, depth), tuning);
 }
 
 }  // namespace rogue

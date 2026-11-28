@@ -4,11 +4,8 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "core/Chest.hpp"
 #include "core/Dungeon.hpp"
 #include "core/Entity.hpp"
-#include "core/PetRock.hpp"
-#include "core/Player.hpp"
 #include "core/Tile.hpp"
 
 namespace rogue {
@@ -29,10 +26,7 @@ Cell cellForTile(const Tile& tile) {
 }
 
 Cell cellForEntity(const Entity& entity) {
-  if (dynamic_cast<const Chest*>(&entity) != nullptr) {
-    return Cell{'C', ColorId::LightGreen};
-  }
-  return Cell{'?', ColorId::Default};
+  return Cell{entity.glyph(), entity.color()};
 }
 
 }  // namespace
@@ -91,8 +85,7 @@ std::vector<std::vector<Cell>> buildViewportAt(const GameController& controller,
   };
   for (const auto& entity : dungeon.entities()) {
     if (!entity->isAlive()) continue;
-    if (dynamic_cast<const Player*>(entity.get()) != nullptr) continue;
-    if (dynamic_cast<const PetRock*>(entity.get()) != nullptr) continue;
+    if (entity->drawnAtBody()) continue;
     draw(*entity);
   }
 

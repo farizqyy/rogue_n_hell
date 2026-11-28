@@ -6,8 +6,10 @@
 #include "RecordingCanvas.hpp"
 #include "check.hpp"
 #include "controller/GameController.hpp"
+#include "controller/ScoreService.hpp"
 #include "core/Achievement.hpp"
 #include "core/IScoreStore.hpp"
+#include "core/Rng.hpp"
 #include "core/ScoreBoard.hpp"
 #include "core/StatsTracker.hpp"
 #include "ui/AppContext.hpp"
@@ -34,12 +36,14 @@ struct Fixture {
   GameController controller;
   MemoryStore store;
   ScoreBoard board{store};
+  Rng rng{1};
+  ScoreService scores{board, rng};
   StatsTracker stats;
   std::vector<std::unique_ptr<Achievement>> achievements;
   ScreenManager screens;
   int quits = 0;
   std::vector<ScreenId> requested;
-  AppContext context{controller, board, screens, stats, achievements,
+  AppContext context{controller, board, scores, screens, stats, achievements,
                      "", Difficulty::Normal, {}, ""};
 
   Fixture() {

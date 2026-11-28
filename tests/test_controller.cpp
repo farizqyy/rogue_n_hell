@@ -61,23 +61,15 @@ Dungeon& mutableDungeon(GameController& c) {
 }
 
 Player& playerOf(GameController& c) {
-  return *dynamic_cast<Player*>(mutableDungeon(c).player());
+  return *mutableDungeon(c).player();
 }
 
 Pos petRockPos(const Dungeon& d) {
-  for (const auto& e : d.entities()) {
-    if (dynamic_cast<const PetRock*>(e.get()) != nullptr) return e->pos();
-  }
-  return Pos{-1, -1};
+  const PetRock* rock = d.petRock();
+  return rock != nullptr ? rock->pos() : Pos{-1, -1};
 }
 
-std::vector<Chest*> chestsOf(Dungeon& d) {
-  std::vector<Chest*> out;
-  for (auto& e : d.entities()) {
-    if (Chest* chest = dynamic_cast<Chest*>(e.get())) out.push_back(chest);
-  }
-  return out;
-}
+std::vector<Chest*> chestsOf(Dungeon& d) { return d.chests(); }
 
 bool logContains(const GameController& c, const std::string& line) {
   const auto& log = c.log();
@@ -138,12 +130,12 @@ void openArena(GameController& c, Pos center, int radius) {
       d.tile(p).setSafe(true);
     }
   }
-  auto& all = d.entities();
-  all.erase(std::remove_if(all.begin(), all.end(),
-                           [](const std::unique_ptr<Entity>& e) {
-                             return dynamic_cast<Player*>(e.get()) == nullptr;
-                           }),
-            all.end());
+  const Player* hero = d.player();
+  std::vector<Entity*> toRemove;
+  for (const auto& entity : d.entities()) {
+    if (entity.get() != hero) toRemove.push_back(entity.get());
+  }
+  for (Entity* entity : toRemove) d.removeEntity(*entity);
   playerOf(c).setPos(center);
 }
 
@@ -155,7 +147,7 @@ bool putChestBesidePlayer(GameController& c,
     const Pos p{c.playerPos().x + static_cast<int>(v.x),
                 c.playerPos().y + static_cast<int>(v.y)};
     if (!isFree(d, p)) continue;
-    d.add(std::make_unique<Chest>(p, std::move(loot)));
+    d.addChest(std::make_unique<Chest>(p, std::move(loot)));
     out = p;
     return true;
   }
@@ -598,13 +590,15 @@ void testPetRockFollowsPlayer() {
   c.startRun("Budi", "12", Difficulty::Mudah);
   Dungeon& d = mutableDungeon(c);
 
-  auto& all = d.entities();
-  all.erase(std::remove_if(all.begin(), all.end(),
-                           [](const std::unique_ptr<Entity>& e) {
-                             return dynamic_cast<Player*>(e.get()) == nullptr &&
-                                    dynamic_cast<PetRock*>(e.get()) == nullptr;
-                           }),
-            all.end());
+  const Player* hero = d.player();
+  const PetRock* rock = d.petRock();
+  std::vector<Entity*> toRemove;
+  for (const auto& entity : d.entities()) {
+    if (entity.get() != hero && entity.get() != rock) {
+      toRemove.push_back(entity.get());
+    }
+  }
+  for (Entity* entity : toRemove) d.removeEntity(*entity);
 
   const Pos rockStart = petRockPos(d);
   CHECK(rockStart != (Pos{-1, -1}));

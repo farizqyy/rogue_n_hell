@@ -185,24 +185,22 @@ void GameScreen::drawBullets(ICanvas& canvas) const {
 
 void GameScreen::drawPetRock(ICanvas& canvas) const {
   const GameController& c = context_.controller;
+  const PetRock* rock = c.petRock();
+  if (rock == nullptr) return;
   const Vec2 camera = cameraOrigin(c, kViewW, kViewH);
-  for (const auto& entity : c.dungeon().entities()) {
-    const PetRock* rock = dynamic_cast<const PetRock*>(entity.get());
-    if (rock == nullptr) continue;
-    const Vec2 body = rock->body();
-    const int cx =
-        kMapX + static_cast<int>(std::lround((body.x - camera.x) * kTile));
-    const int cy =
-        kMapY + static_cast<int>(std::lround((body.y - camera.y) * kTile));
-    if (cx < kMapX || cx >= kMapX + kMapW || cy < kMapY ||
-        cy >= kMapY + kMapH) {
-      continue;
-    }
-    const std::string glyph = "o";
-    const int w = canvas.textWidth(glyph, kGlyphSize);
-    canvas.text(glyph, cx - w / 2, cy - kGlyphSize / 2, kGlyphSize,
-                colorOf(ColorId::Brown));
+  const Vec2 body = rock->body();
+  const int cx =
+      kMapX + static_cast<int>(std::lround((body.x - camera.x) * kTile));
+  const int cy =
+      kMapY + static_cast<int>(std::lround((body.y - camera.y) * kTile));
+  if (cx < kMapX || cx >= kMapX + kMapW || cy < kMapY ||
+      cy >= kMapY + kMapH) {
+    return;
   }
+  const std::string glyph(1, rock->glyph());
+  const int w = canvas.textWidth(glyph, kGlyphSize);
+  canvas.text(glyph, cx - w / 2, cy - kGlyphSize / 2, kGlyphSize,
+              colorOf(rock->color()));
 }
 
 void GameScreen::drawPlayer(ICanvas& canvas) const {

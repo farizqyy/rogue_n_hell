@@ -31,6 +31,10 @@ class Player : public Entity {
   int depth() const;
   void setDepth(int depth);
 
+  char glyph() const override { return '@'; }
+  ColorId color() const override { return ColorId::Cyan; }
+  bool drawnAtBody() const override { return true; }
+
  private:
   Vec2 body_;
   std::vector<std::shared_ptr<Item>> inventory_;

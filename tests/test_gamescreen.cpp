@@ -7,11 +7,13 @@
 #include "RecordingCanvas.hpp"
 #include "check.hpp"
 #include "controller/GameController.hpp"
+#include "controller/ScoreService.hpp"
 #include "core/Achievement.hpp"
 #include "core/FileScoreStore.hpp"
 #include "core/Hiccups.hpp"
 #include "core/PetRock.hpp"
 #include "core/Player.hpp"
+#include "core/Rng.hpp"
 #include "core/Potion.hpp"
 #include "core/ScoreBoard.hpp"
 #include "core/StatsTracker.hpp"
@@ -41,10 +43,12 @@ struct Fixture {
   GameController controller;
   FileScoreStore store{"test_gamescreen_scores.txt"};
   ScoreBoard board{store};
+  Rng rng{1};
+  ScoreService scores{board, rng};
   StatsTracker stats;
   std::vector<std::unique_ptr<Achievement>> achievements;
   ScreenManager screens;
-  AppContext context{controller, board, screens, stats, achievements,
+  AppContext context{controller, board, scores, screens, stats, achievements,
                      "", Difficulty::Normal, {}, ""};
   int gameOverScreens = 0;
 
@@ -60,7 +64,7 @@ struct Fixture {
     });
   }
   Player& me() {
-    return static_cast<Player&>(*const_cast<Dungeon&>(controller.dungeon()).player());
+    return *const_cast<Dungeon&>(controller.dungeon()).player();
   }
   Dungeon& d() { return const_cast<Dungeon&>(controller.dungeon()); }
 };
@@ -206,11 +210,7 @@ void testFractionalCameraStaysInsidePanel() {
 void testPetRockUsesBodyPosition() {
   Fixture fx;
   fx.me().setPos(Pos{20, 12});
-  PetRock* rock = nullptr;
-  for (auto& entity : fx.d().entities()) {
-    rock = dynamic_cast<PetRock*>(entity.get());
-    if (rock != nullptr) break;
-  }
+  PetRock* rock = fx.d().petRock();
   CHECK(rock != nullptr);
   if (rock == nullptr) return;
   rock->setBody(Vec2{21.37f, 12.62f});

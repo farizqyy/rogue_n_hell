@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "core/Color.hpp"
 #include "core/StatusEffect.hpp"
 #include "core/Types.hpp"
 
@@ -31,6 +32,15 @@ class Entity {
   void addStatus(std::unique_ptr<StatusEffect> status);
   std::vector<std::unique_ptr<StatusEffect>>& statuses();
   const std::vector<std::unique_ptr<StatusEffect>>& statuses() const;
+
+  // Tampilan entity di peta. Subkelas wajib menentukan glyph dan warnanya
+  // sehingga lapisan UI tidak perlu mengenali tipe konkret (tanpa RTTI).
+  virtual char glyph() const = 0;
+  virtual ColorId color() const = 0;
+
+  // True bila entity digambar terpisah di posisi body (gerak halus), bukan
+  // sebagai satu petak pada grid viewport.
+  virtual bool drawnAtBody() const { return false; }
 
  protected:
   void setHp(int hp);

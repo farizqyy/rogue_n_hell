@@ -23,6 +23,9 @@ namespace {
 class Dummy : public Entity {
  public:
   Dummy(int hp, Pos pos) : Entity("Dummy", hp, pos) {}
+
+  char glyph() const override { return '?'; }
+  ColorId color() const override { return ColorId::Default; }
 };
 
 // Ruang terbuka 12x10: bagian dalam (1..10, 1..8) adalah lantai.
@@ -35,7 +38,7 @@ Dungeon openRoom() {
 }
 
 Player& putPlayer(Dungeon& d, Pos p) {
-  return static_cast<Player&>(d.add(std::make_unique<Player>("Tes", p)));
+  return d.addPlayer(std::make_unique<Player>("Tes", p));
 }
 
 void testEntityBase() {
@@ -95,17 +98,39 @@ void testPetRockIsInvincible() {
   CHECK_EQ(rock.body().y, 6.75f);
 }
 
+void testEntityVisuals() {
+  Player player("Budi", Pos{2, 2});
+  CHECK_EQ(player.glyph(), '@');
+  CHECK(player.color() == ColorId::Cyan);
+  CHECK(player.drawnAtBody());
+
+  PetRock rock(Pos{3, 3});
+  CHECK_EQ(rock.glyph(), 'o');
+  CHECK(rock.color() == ColorId::Brown);
+  CHECK(rock.drawnAtBody());
+
+  Chest chest(Pos{4, 4}, {});
+  CHECK_EQ(chest.glyph(), 'C');
+  CHECK(chest.color() == ColorId::LightGreen);
+  CHECK(!chest.drawnAtBody());
+
+  Dummy dummy(1, Pos{5, 5});
+  CHECK_EQ(dummy.glyph(), '?');
+  CHECK(dummy.color() == ColorId::Default);
+  CHECK(!dummy.drawnAtBody());
+}
+
 void testDungeonEntityQueries() {
   Dungeon d = openRoom();
   CHECK(d.entities().empty());
   CHECK(d.player() == nullptr);
   CHECK(d.entityAt(Pos{3, 3}) == nullptr);
 
-  // add() mengembalikan referensi ke objek yang sama.
+  // addChest() mengembalikan referensi ke objek yang sama.
   auto chestPtr = std::make_unique<Chest>(
       Pos{3, 3}, std::vector<std::shared_ptr<Item>>{std::make_shared<Potion>()});
   Chest* raw = chestPtr.get();
-  Entity& added = d.add(std::move(chestPtr));
+  Chest& added = d.addChest(std::move(chestPtr));
   CHECK(&added == raw);
   CHECK_EQ(d.entities().size(), static_cast<std::size_t>(1));
   CHECK(d.entityAt(Pos{3, 3}) == raw);
@@ -152,6 +177,7 @@ int main() {
   testEntityBase();
   testPlayer();
   testPetRockIsInvincible();
+  testEntityVisuals();
   testDungeonEntityQueries();
   testChest();
   return check_summary();

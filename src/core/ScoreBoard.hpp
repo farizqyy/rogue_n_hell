@@ -21,15 +21,13 @@ class ScoreBoard {
   void reload();
 
   // Menambah entri, mengurutkan menurun (stable), memotong 10 teratas, lalu
-  // menyimpan. Bila penyimpanan gagal, ScoreFileException dilempar tetapi
-  // isi di memori tetap sudah diperbarui.
+  // menyimpan. Bila penyimpanan gagal, ScoreFileException dilempar dan papan
+  // lama tetap utuh (tidak ada entri hantu).
   void add(const ScoreEntry& entry);
 
   const std::vector<ScoreEntry>& top() const;
 
  private:
-  void normalize();
-
   IScoreStore& store_;
   std::vector<ScoreEntry> entries_;
 };

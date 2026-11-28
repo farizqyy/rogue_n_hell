@@ -35,17 +35,18 @@ Dungeon& mutableDungeon(GameController& c) {
 }
 
 Player& playerOf(GameController& c) {
-  return *dynamic_cast<Player*>(mutableDungeon(c).player());
+  return *mutableDungeon(c).player();
 }
 
 // Menyisakan hanya pemain di peta.
 void removeAllButPlayer(GameController& c) {
-  auto& all = mutableDungeon(c).entities();
-  all.erase(std::remove_if(all.begin(), all.end(),
-                           [](const std::unique_ptr<Entity>& e) {
-                             return dynamic_cast<Player*>(e.get()) == nullptr;
-                           }),
-            all.end());
+  Dungeon& d = mutableDungeon(c);
+  const Player* hero = d.player();
+  std::vector<Entity*> toRemove;
+  for (const auto& entity : d.entities()) {
+    if (entity.get() != hero) toRemove.push_back(entity.get());
+  }
+  for (Entity* entity : toRemove) d.removeEntity(*entity);
 }
 
 // Aturan penjepitan, ditulis ulang di sini sebagai spesifikasi: viewport
@@ -247,7 +248,7 @@ void testPlayerAndRockAreNotInStaticGrid() {
   Dungeon& d = mutableDungeon(c);
   playerOf(c).setPos(Pos{20, 12});  // di tengah: viewport mulai di (8, 5)
 
-  d.add(std::make_unique<PetRock>(Pos{19, 12}));
+  d.addPetRock(std::make_unique<PetRock>(Pos{19, 12}));
 
   const auto grid = buildViewport(c, kViewW, kViewH);
   // Kolom viewport = posisi dunia - 8; baris = 12 - 5 = 7.
@@ -274,7 +275,7 @@ void testChestGlyphAndSafeFloorColor() {
   removeAllButPlayer(c);
   Dungeon& d = mutableDungeon(c);
   playerOf(c).setPos(Pos{20, 12});
-  d.add(std::make_unique<Chest>(
+  d.addChest(std::make_unique<Chest>(
       Pos{21, 12}, std::vector<std::shared_ptr<Item>>{std::make_shared<Potion>()}));
   d.tile(Pos{22, 12}).setType(Floor);
   d.tile(Pos{22, 12}).setSafe(true);
@@ -343,11 +344,11 @@ void testDeadEntitiesAreNotDrawn() {
   Dungeon& d = mutableDungeon(c);
   playerOf(c).setPos(Pos{20, 12});
 
-  Entity& dead = d.add(std::make_unique<Chest>(
+  Chest& dead = d.addChest(std::make_unique<Chest>(
       Pos{21, 12}, std::vector<std::shared_ptr<Item>>{}));
   dead.takeDamage(100);
-  d.add(std::make_unique<Chest>(Pos{20, 12},
-                                std::vector<std::shared_ptr<Item>>{}));
+  d.addChest(std::make_unique<Chest>(Pos{20, 12},
+                                   std::vector<std::shared_ptr<Item>>{}));
 
   const auto grid = buildViewport(c, kViewW, kViewH);
   CHECK_EQ(findGlyph(grid, 'C').count, 1);  // yang mati tidak digambar

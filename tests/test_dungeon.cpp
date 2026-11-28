@@ -1,10 +1,15 @@
 // Tes Tile dan Dungeon (geometri peta; query entity diuji di test_entities).
+#include <memory>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "check.hpp"
+#include "core/Chest.hpp"
 #include "core/Dungeon.hpp"
 #include "core/Exceptions.hpp"
+#include "core/PetRock.hpp"
+#include "core/Player.hpp"
 #include "core/Tile.hpp"
 #include "core/Types.hpp"
 
@@ -94,6 +99,71 @@ int main() {
   Dungeon lootMoved(std::move(loot));
   CHECK(lootMoved.lootCenter().has_value());
   CHECK(lootMoved.tile({3, 3}).isSafe());
+
+  // --- Kepemilikan pemain bertipe: addPlayer/releasePlayer ---
+  Dungeon arena(12, 10);
+  CHECK(arena.player() == nullptr);
+  auto hero = std::make_unique<Player>("Budi", Pos{2, 2});
+  Player* raw = hero.get();
+  Player& added = arena.addPlayer(std::move(hero));
+  CHECK(&added == raw);
+  CHECK(arena.player() == raw);
+
+  const Dungeon& arenaView = arena;
+  CHECK(arenaView.player() == raw);
+
+  std::unique_ptr<Player> released = arena.releasePlayer();
+  CHECK(released.get() == raw);
+  CHECK(arena.player() == nullptr);
+  CHECK(arena.entities().empty());
+  CHECK_THROWS(arena.releasePlayer(), InvalidMoveException);
+
+  // --- Daftar bertipe ikut dibersihkan saat entity dihapus ---
+  Dungeon typed(12, 10);
+  auto chestPtr = std::make_unique<Chest>(Pos{1, 1}, std::vector<std::shared_ptr<Item>>{});
+  Chest& chest = typed.addChest(std::move(chestPtr));
+  CHECK_EQ(typed.chests().size(), static_cast<std::size_t>(1));
+  CHECK(typed.chests()[0] == &chest);
+  typed.removeEntity(chest);
+  CHECK(typed.chests().empty());
+  CHECK(typed.entities().empty());
+
+  auto rockPtr = std::make_unique<PetRock>(Pos{3, 3});
+  PetRock& rock = typed.addPetRock(std::move(rockPtr));
+  CHECK(typed.petRock() == &rock);
+  typed.removeEntity(rock);
+  CHECK(typed.petRock() == nullptr);
+
+  // --- Move memindahkan entity beserta handle bertipe ---
+  Dungeon source(12, 10);
+  auto heroPtr = std::make_unique<Player>("Move", Pos{2, 2});
+  Player* heroRaw = heroPtr.get();
+  source.addPlayer(std::move(heroPtr));
+  auto chestPtr2 =
+      std::make_unique<Chest>(Pos{3, 3}, std::vector<std::shared_ptr<Item>>{});
+  Chest* chestRaw = chestPtr2.get();
+  source.addChest(std::move(chestPtr2));
+  auto rockPtr2 = std::make_unique<PetRock>(Pos{4, 4});
+  PetRock* rockRaw = rockPtr2.get();
+  source.addPetRock(std::move(rockPtr2));
+
+  Dungeon movedDungeon(std::move(source));
+  CHECK(movedDungeon.player() == heroRaw);
+  CHECK_EQ(movedDungeon.chests().size(), static_cast<std::size_t>(1));
+  CHECK(movedDungeon.chests()[0] == chestRaw);
+  CHECK(movedDungeon.petRock() == rockRaw);
+  CHECK(source.player() == nullptr);
+  CHECK(source.petRock() == nullptr);
+  CHECK(source.chests().empty());
+
+  Dungeon assigned(12, 10);
+  assigned = std::move(movedDungeon);
+  CHECK(assigned.player() == heroRaw);
+  CHECK(assigned.petRock() == rockRaw);
+  CHECK_EQ(assigned.chests().size(), static_cast<std::size_t>(1));
+  CHECK(movedDungeon.player() == nullptr);
+  CHECK(movedDungeon.petRock() == nullptr);
+  CHECK(movedDungeon.chests().empty());
 
   return check_summary();
 }

@@ -10,7 +10,7 @@ Dokumentasi ini menjelaskan arsitektur, model domain, alur runtime, penerapan OO
 | Audio | miniaudio |
 | Genre | Real-time roguelike bullet hell |
 | Jumlah layar | 4 (`Menu`, `Game`, `GameOver`, `Leaderboard`) |
-| Jumlah executable tes | 22 |
+| Jumlah executable tes | 23 |
 | Namespace | `rogue` |
 | Terakhir diperbarui | 29 November 2026 |
 
@@ -58,13 +58,14 @@ Game membutuhkan display untuk membuka jendela. Tanpa display, program mencetak 
 ```text
 src/
   core/          model domain, tanpa UI dan tanpa raylib
-  controller/    GameController dan InputValidator
+  controller/    GameController, InputValidator, ScoreService, SecurityAudit
   ui/            layar, ICanvas, InputFrame, Theme, Palette, Viewport
   platform/      implementasi raylib: RaylibCanvas, RaylibInput, Display
   audio/         MiniaudioPlayer
   main.cpp       perakitan seluruh objek
 tests/           satu executable per file test_*.cpp + RecordingCanvas
-docs/            spesifikasi/rencana historis dan dokumentasi ini
+docs/            spesifikasi/rencana historis
+DOKUMENTASI_KODE.md  dokumentasi arsitektur, pola, dan rubrik (root)
 music/           folder BGM (hanya README yang ikut repo)
 ```
 
@@ -144,6 +145,7 @@ readInput()
 ```cpp
 GameController& controller;
 ScoreBoard& board;
+ScoreService& scores;
 ScreenManager& screens;
 StatsTracker& stats;
 const std::vector<std::unique_ptr<Achievement>>& achievements;
@@ -167,6 +169,9 @@ classDiagram
         +takeDamage(int)
         +pos() Pos
         +setPos(Pos)
+        +glyph() char
+        +color() ColorId
+        +drawnAtBody() bool
     }
     class Player
     class PetRock
@@ -222,11 +227,13 @@ classDiagram
 |---|---|
 | `Dungeon` | Memiliki grid `Tile`, daftar `Entity`, posisi start/tangga, dan pusat loot. |
 | `Tile` | Menyimpan tipe petak (`Wall`, `Floor`, `Stairs`) dan status safe zone. |
-| `Entity` | Kelas dasar untuk makhluk: nama, HP, posisi, status. |
+| `Entity` | Kelas dasar untuk makhluk: nama, HP, posisi, status, dan tampilan polimorfik (`glyph()`, `color()`, `drawnAtBody()`). |
+| `ColorId` | Warna logis lintas lapisan (`core/Color.hpp`); UI menerjemahkannya lewat `Palette`. |
 | `Player` | Pemain: HP, body pecahan, inventory, kedalaman lantai. |
 | `PetRock` | Batu peliharaan; tidak bisa dilukai, mengikuti pemain, punya body pecahan. |
 | `Chest` | Menyimpan loot `shared_ptr<Item>` sampai diambil pemain. |
 | `Item` | Kelas dasar abstrak barang; `use()` diwariskan ke subclass. |
+| `ItemFactory` | Membuat item dari id (`"potion"`, `"scroll"`); id tak dikenal melempar `InvalidMoveException`. |
 | `Potion`, `Scroll` | Item yang bisa dipakai dari inventory. |
 | `StatusEffect` | Kelas dasar efek sementara; bisa mengubah arah gerak. |
 | `Hiccups`, `Overconfident` | Status yang mengubah gerak pemain. |
@@ -238,6 +245,8 @@ classDiagram
 | `BulletPattern` | Interface pola peluru. |
 | `RainPattern`, `SweepPattern`, `SpiralPattern`, `CrossPattern` | Implementasi pola di `BulletPatterns.cpp`. |
 | `ScoreBoard` | Mengurutkan dan menyimpan 10 skor teratas. |
+| `ScoreService` | Memuat board, memberi gelar, menambah entri, dan menyimpan; dipakai `GameOverScreen`. |
+| `SecurityAudit` | Audit offline path/format/izin berkas skor, validasi input, dan postur jaringan. |
 | `FileScoreStore` | Implementasi `IScoreStore` berbasis berkas teks. |
 | `InputValidator` | Validasi nama dan seed. |
 | `FortuneTeller` | Memilih ramalan lucu berdasarkan RNG. |
@@ -248,6 +257,7 @@ classDiagram
 ### 5.3 Relasi Penting
 
 - **Komposisi:** `Dungeon` memiliki `std::vector<Tile>` dan `std::vector<std::unique_ptr<Entity>>`.
+- **Kepemilikan bertipe:** `Dungeon::addPlayer()`, `addPetRock()`, dan `addChest()` menyimpan pointer bertipe (`Player*`, `PetRock*`, `vector<Chest*>`) sehingga query tidak memakai RTTI.
 - **Komposisi:** `GameController` memiliki `std::unique_ptr<Dungeon>`, `std::unique_ptr<BulletPattern>`, dan `BulletField`.
 - **Komposisi:** `Player` memiliki `std::vector<std::unique_ptr<StatusEffect>>`.
 - **Agregasi:** `ScoreBoard` menyimpan `IScoreStore&` yang dibuat di luar.
@@ -269,7 +279,7 @@ classDiagram
 3. `rng_.seed(runSeed_)`.
 4. State run direset: skor, langkah, log, i-frame, status, peti terakhir.
 5. `FortuneTeller::fortune(rng_)` dipilih.
-6. `Player` dibuat dengan dua item awal: `Potion` dan `Scroll`.
+6. `Player` dibuat dengan dua item awal: `Potion` dan `Scroll` lewat `ItemFactory`.
 7. `buildFloor()` membuat lantai pertama.
 8. `RunStarted` dipancarkan dan log pembuka ditulis.
 
@@ -363,13 +373,13 @@ HP, inventory, dan status ikut terbawa.
 - Bonus skor dari item tertentu, misalnya `Scroll`.
 - Di difficulty Hard, `summary()` mengalikan skor dengan 1.25.
 
-`GameOverScreen` disimpan sekali saat dibuat:
+`GameOverScreen` memanggil `ScoreService` sekali saat dibuat:
 
-1. Mengambil `RunSummary`.
-2. Memilih gelar dari `TitleGenerator`.
-3. `board.reload()`.
-4. `board.add(ScoreEntry{name, score, title})`.
-5. Menampilkan ringkasan, achievement, statistik, dan leaderboard.
+1. `ScoreService::record(name, score)`.
+2. Memuat ulang board terbaru (`board.reload()`).
+3. Memilih gelar dari `TitleGenerator`.
+4. `board.add(ScoreEntry{name, score, title})` lalu mengembalikan entri.
+5. Layar menampilkan ringkasan, achievement, statistik, dan leaderboard.
 
 ### 6.10 Leaderboard
 
@@ -475,17 +485,17 @@ Titik penanganan:
 
 | Prinsip | Penerapan | Bukti |
 |---|---|---|
-| Single Responsibility | Validasi, pembuatan peta, viewport, musik, dan antrian lagu dipisah. | `InputValidator`, `DungeonGenerator`, `Viewport`, `MusicLibrary`, `ShuffleQueue` |
-| Open/Closed | Item, status, achievement, pola peluru, dan layar bisa ditambah lewat subclass/implementasi baru. | `Item`, `StatusEffect`, `Achievement`, `BulletPattern`, `IScreen` |
+| Single Responsibility | Validasi, pembuatan peta, viewport, musik, orkestrasi skor, dan audit keamanan dipisah. | `InputValidator`, `DungeonGenerator`, `Viewport`, `MusicLibrary`, `ShuffleQueue`, `ScoreService`, `SecurityAudit` |
+| Open/Closed | Item, status, achievement, pola peluru, dan layar bisa ditambah lewat subclass/implementasi baru; item baru cukup didaftarkan ke pabrik. | `Item`, `StatusEffect`, `Achievement`, `BulletPattern`, `IScreen`, `ItemFactory` |
 | Liskov Substitution | Subclass `Entity`, `IScoreStore`, dan `IScreen` dipakai lewat tipe dasarnya. | `Dungeon::add(unique_ptr<Entity>)`, `ScoreBoard(IScoreStore&)`, `ScreenManager` |
 | Interface Segregation | Interface kecil dan spesifik. | `IUsable`, `IGameObserver`, `IScoreStore`, `ICanvas`, `IMusicPlayer` |
 | Dependency Inversion | Bergantung pada abstraksi, bukan implementasi konkret. | `ScoreBoard` → `IScoreStore`; layar → `GameController`; `main` → `IMusicPlayer`; UI → `ICanvas` |
 
 Catatan kejujuran untuk pemeriksaan:
 
-- `Viewport::cellForEntity()` dan beberapa method `GameController` memakai `dynamic_cast` untuk membedakan tipe entity. Ini praktis, tetapi menambah risiko OCP ketika subclass baru ditambahkan.
-- `ScreenManager` dan factory layar di `main` memakai `switch` atas `ScreenId`. Menambah layar berarti mengubah factory.
-- `GameController` masih membuat `Potion` dan `Scroll` secara konkret saat start dan saat mengisi peti.
+- Kode produksi tidak lagi memakai `dynamic_cast`; tampilan entity memakai `Entity::glyph()`, `Entity::color()`, dan `Entity::drawnAtBody()`, sedangkan `Dungeon` menyimpan daftar bertipe untuk pemain, Pet Rock, dan peti.
+- Factory layar di `main` dan factory pola di `BulletPatterns.cpp` memakai registry (`std::map`/array pembuat), bukan `switch` per subclass. Menambah layar atau pola berarti menambah satu entri registry.
+- `GameController` tidak lagi membuat `Potion`/`Scroll` konkret; semua item dibuat lewat `ItemFactory`.
 
 ---
 
@@ -496,7 +506,7 @@ Catatan kejujuran untuk pemeriksaan:
 | Observer | `IGameObserver`, `GameController::addObserver/emit`, `StatsTracker`, `Achievement` | Controller memancarkan `GameEvent` tanpa mengetahui pengamat konkret. |
 | Null Object | `NullMusicPlayer` | Dipakai saat folder musik kosong, sehingga `main` tidak perlu mengecek `nullptr`. |
 | Template Method | `Achievement::onEvent()` `final` | Kerangka reset/unlock sama; subclass hanya mengisi `handle()` dan `reset()`. |
-| Factory | `makeBulletPattern()`, factory layar di `main` | Membuat objek berdasarkan seed/kedalaman atau `ScreenId`. |
+| Factory/Registry | `ItemFactory`, `makeBulletPattern()`, registry layar di `main` | Membuat objek berdasarkan id, seed/kedalaman, atau `ScreenId`. |
 | Strategy | `BulletPattern`, `StatusEffect::modifyMove()` | Perilaku peluru dan modifikasi gerak dapat diganti tanpa mengubah pemanggil. |
 | Dependency Injection | `Rng&`, `IScoreStore&`, `IMusicPlayer`, `ICanvas` | Dependensi disuntikkan dari luar, memudahkan tes. |
 | Facade | `GameController` | UI hanya memanggil satu pintu masuk untuk seluruh logika permainan. |
@@ -581,6 +591,20 @@ Implementasi ada di `tuningFor()` (`GameController.cpp`) dan `BulletTuning` (`Bu
 - `reload()` tidak mengubah isi lama jika pemuatan gagal.
 - `add()` memperbarui memori lalu menyimpan.
 
+### 12.1 Audit Keamanan Offline
+
+`rogue_n_hell --security-audit` menjalankan `SecurityAudit` tanpa membuka jendela dan mencetak satu baris per pemeriksaan:
+
+| ID | Yang diperiksa |
+|---|---|
+| `score-path` | Berkas tidak ada atau berkas reguler; symlink dan direktori ditolak. |
+| `score-format` | `FileScoreStore::load()` berhasil bila berkas ada. |
+| `score-permissions` | POSIX: tidak group/world writable. Windows: `not applicable`. |
+| `input-validation` | `InputValidator` menolak nama kosong dan seed non-angka, serta menerima input valid. |
+| `network-mode` | Lolos hanya bila `ROGUE_N_HELL_NETWORK` kosong atau `offline`. |
+
+Kode keluar `0` bila semua lolos, `1` bila ada yang gagal. Audit ini bersifat offline: tidak ada layanan jaringan, sehingga postur jaringan diverifikasi lewat variabel lingkungan, bukan koneksi remote.
+
 ---
 
 ## 13. Pengujian
@@ -604,6 +628,7 @@ ctest --test-dir build --output-on-failure
 | `scores` | `IScoreStore`, `FileScoreStore`, `ScoreBoard`. |
 | `music` | `ShuffleQueue`, `MusicLibrary`, `NullMusicPlayer`. |
 | `bullets` | `BulletField`, pola peluru, tuning kecepatan. |
+| `security` | `SecurityAudit`: path, format, izin, validasi input, mode jaringan. |
 | `viewport` | Kamera, grid `Cell`, glyph entity, legenda. |
 | `canvas` | `Palette`, `InputFrame`, `RecordingCanvas`. |
 | `theme` | Warna, kontras, widget `Theme`. |
@@ -616,6 +641,17 @@ ctest --test-dir build --output-on-failure
 | `platform` | Render layar nyata ke jendela tersembunyi; butuh display. |
 | `nodisplay` | Game tanpa display keluar dengan kode 1 dan pesan galat. |
 
+### 13.1 CI Lintas Platform
+
+`.github/workflows/ci.yml` menjalankan matriks `ubuntu-latest`, `windows-latest`, dan `macos-latest`:
+
+1. `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`.
+2. `cmake --build build --config Release -j4`.
+3. Tes: Linux memakai `xvfb-run -a ctest`; Windows/macOS memakai `ctest -C Release -E platform`.
+4. `rogue_n_hell --security-audit` di setiap runner.
+
+Tes `platform` membutuhkan display sehingga hanya dijalankan di Linux; `nodisplay` hanya didaftarkan pada Linux/BSD.
+
 ---
 
 ## 14. Panduan Ekstensi
@@ -625,7 +661,7 @@ ctest --test-dir build --output-on-failure
 1. Buat subclass `Item` di `src/core/`.
 2. Implementasikan `use(Player&)`.
 3. Override `scoreBonus()` bila perlu.
-4. Tambahkan item ke inventory awal di `GameController::startRun()` atau loot peti di `placeChests()`.
+4. Daftarkan id-nya lewat `ItemFactory::registerItem()` di `ItemFactory` atau saat perakitan.
 5. Tambahkan tes di `tests/test_status_items.cpp`.
 
 ### 14.2 Menambah Status
@@ -649,7 +685,7 @@ ctest --test-dir build --output-on-failure
 2. Implementasikan `update()` dan `draw()`.
 3. Override `onEscape()` bila layar perlu menangani Esc sendiri.
 4. Tambahkan nilai di `ScreenId`.
-5. Tambahkan case di factory `main.cpp`.
+5. Daftarkan layar baru di registry factory `main.cpp`.
 6. Tambahkan file `.cpp` ke target `rogue_ui` di `CMakeLists.txt`.
 7. Tambahkan tes layar dengan `RecordingCanvas`.
 
@@ -672,12 +708,12 @@ ctest --test-dir build --output-on-failure
 
 ## 15. Keterbatasan dan Roadmap
 
-1. **Type dispatch.** Beberapa tempat memakai `dynamic_cast` dan `switch`, sehingga penambahan subclass tertentu masih memerlukan perubahan kode lama.
+1. **Registry layar dan pola.** Factory layar di `main` dan factory pola di `BulletPatterns.cpp` memakai registry; menambah jenis baru berarti menambah satu entri, bukan mengubah cabang lama.
 2. **Penyimpanan lokal.** Skor disimpan di `scores.txt` pada direktori kerja, belum ada backend/server.
-3. **Keamanan jaringan.** Tidak ada fitur keamanan jaringan; CPMK terkait perlu dikonfirmasi ke dosen.
-4. **Build lintas platform.** Kode memakai CMake dan raylib, tetapi pengujian nyata baru dilakukan di Linux.
-5. **Logika di layar.** `GameOverScreen` dan `MenuScreen` melakukan orkestrasi penyimpanan/pemuatan skor. Ini tipis, tetapi masih bisa dipindahkan ke service bila ingin lebih ketat.
-6. **Item konkret.** `GameController` masih membuat `Potion`/`Scroll` langsung, belum lewat factory item.
+3. **Keamanan jaringan.** `SecurityAudit` memeriksa postur offline (path, izin, format, input, variabel mode jaringan); tidak ada layanan jaringan remote.
+4. **Build lintas platform.** Workflow CI mencakup Linux, Windows, dan macOS; klaim `Ada` berlaku setelah job CI benar-benar hijau.
+5. **Logika di layar.** `GameOverScreen` hanya memanggil `ScoreService`; `MenuScreen` dan `LeaderboardScreen` masih memuat board untuk tampilan.
+6. **Item konkret.** Semua item dibuat lewat `ItemFactory`; item baru cukup didaftarkan dengan `registerItem()`.
 
 ---
 
@@ -691,12 +727,12 @@ ctest --test-dir build --output-on-failure
 | 2 | 1a | Relasi asosiasi | Ada | `GameController` memakai `DungeonGenerator`, `FortuneTeller`, `Rng` |
 | 3 | 1a | Relasi agregasi | Ada | `ScoreBoard` menyimpan `IScoreStore&`; `GameController` menyimpan `IGameObserver*` |
 | 4 | 1a | Relasi komposisi | Ada | `Dungeon` memiliki `Tile` dan `Entity`; `GameController` memiliki `Dungeon` |
-| 5 | 1b | Minimal 3 prinsip SOLID | Ada | `InputValidator`, `IScoreStore`, `ICanvas`, `BulletPattern` |
-| 6 | 1b | Prinsip SOLID konsisten | Lemah | `dynamic_cast` di `Viewport`/`GameController`; `switch` factory layar |
+| 5 | 1b | Minimal 3 prinsip SOLID | Ada | `InputValidator`, `IScoreStore`, `ICanvas`, `BulletPattern`, `ItemFactory` |
+| 6 | 1b | Prinsip SOLID konsisten | Ada | Entity polimorfik, `Dungeon` bertipe, `ItemFactory`, `ScoreService`, registry layar/pola; tanpa `dynamic_cast` |
 | 7 | 2a | Encapsulation | Ada | Atribut private di `Entity`, `Dungeon`, `Player`, `GameController` |
 | 8 | 2a | Inheritance | Ada | `Entity` → `Player`/`PetRock`/`Chest`; `Item` → `Potion`/`Scroll` |
 | 9 | 2a | Polymorphism dijalankan | Ada | `Item::use`, `StatusEffect::tick`, `IScreen::draw`, `BulletPattern::update` |
-| 10 | 2b | Minimal 1 abstract class | Ada | `Item`, `StatusEffect`, `Achievement`, `BulletPattern` |
+| 10 | 2b | Minimal 1 abstract class | Ada | `Entity`, `Item`, `StatusEffect`, `Achievement`, `BulletPattern` punya pure virtual |
 | 11 | 2b | Minimal 1 interface | Ada | `IUsable`, `IGameObserver`, `IScoreStore`, `IScreen`, `ICanvas`, `IMusicPlayer` |
 | 12 | 2b | Exception handling pada input | Ada | `InputValidator` melempar `InvalidInputException`; `MenuScreen` menangkap |
 | 13 | 2b | Exception handling proses utama | Ada | `GameController`, `FileScoreStore`, `main` memakai `GameException` |
@@ -705,30 +741,28 @@ ctest --test-dir build --output-on-failure
 | 16 | 3a | Tata letak rapi dan konsisten | Ada | `Theme`, `Palette`, `Viewport` dipakai semua layar |
 | 17 | 3a | Validasi input di GUI | Ada | `MenuScreen` menampilkan pesan dan menonaktifkan Start |
 | 18 | 3b | Event handling terhubung ke OOP | Ada | Tombol memanggil `GameController::startRun`, `ScreenManager::go` |
-| 19 | 3b | Handler tanpa logika bisnis | Ada | Handler layar hanya meneruskan input dan memanggil controller/board |
+| 19 | 3b | Handler tanpa logika bisnis | Ada | Handler layar hanya meneruskan input dan memanggil controller/service |
 
 ### 16.2 Pemenuhan CPMK
 
 | CPMK | Status | Keterangan |
 |---|---|---|
-| 1001, 1002 — multi-platform | Ada | CMake + raylib; build diuji di Linux, belum diverifikasi di Windows. |
+| 1001, 1002 — multi-platform | Lemah | CMake + raylib; CI matriks Linux/Windows/macOS ada, tetapi job CI belum dijalankan. |
 | 1001–1003 — unsur AI | Ada | BFS `firstStepToward()` untuk Pet Rock; bukan machine learning. |
-| 1003 — evaluasi solusi | Ada | 22 executable tes CTest, termasuk tes layar tanpa display. |
-| 901–903 — keamanan jaringan | Belum | Tidak ada fitur keamanan jaringan; perlu konfirmasi ke dosen. |
+| 1003 — evaluasi solusi | Ada | 23 executable tes CTest, termasuk `security` dan tes layar tanpa display. |
+| 901–903 — keamanan jaringan | Ada | `SecurityAudit` offline: path, format, izin, validasi input, postur jaringan. |
 
 ### 16.3 Masalah yang Ditemukan
 
-1. `dynamic_cast` di `Viewport::cellForEntity()` dan `GameController` membedakan tipe entity secara manual.
-2. Logika penyimpanan skor masih di `GameOverScreen`, bukan service terpisah.
-3. `GameController` masih membuat `Potion`/`Scroll` konkret di `startRun()` dan `placeChests()`.
-4. `Entity` bukan abstract class lagi setelah sistem turn-based dihapus; abstract class tetap tersedia di `Item`, `StatusEffect`, `Achievement`, dan `BulletPattern`.
+1. Klaim multi-platform belum terbukti karena CI belum pernah dijalankan; build nyata baru diverifikasi di Linux.
+2. `MenuScreen` dan `LeaderboardScreen` masih memuat board untuk tampilan, tetapi penyimpanan skor sudah dipusatkan di `ScoreService`.
+3. `Entity` kini abstract karena `glyph()`/`color()` pure virtual; abstract class lain tetap `Item`, `StatusEffect`, `Achievement`, dan `BulletPattern`.
 
 ### 16.4 Yang Masih Perlu Dikerjakan
 
-1. Ganti `dynamic_cast` render entity dengan mekanisme polimorfik atau registry glyph.
-2. Pindahkan orkestrasi skor dari layar ke service/controller.
-3. Ganti pembuatan item konkret dengan factory/registry item.
-4. Verifikasi build di Windows/WSL bila CPMK multi-platform akan diklaim penuh.
+1. Bila dosen menuntut layanan jaringan remote untuk CPMK 901–903, tambahkan sinkronisasi leaderboard loopback-only sebagai pekerjaan terpisah.
+2. Bila CI Windows/macOS gagal, perbaiki penyebabnya atau turunkan status CPMK multi-platform secara jujur.
+3. Tambahkan item baru lewat `ItemFactory::registerItem()` agar OCP tetap terjaga.
 
 ---
 
@@ -737,10 +771,11 @@ ctest --test-dir build --output-on-failure
 | Kebutuhan | File |
 |---|---|
 | Domain | `src/core/*.hpp`, `src/core/*.cpp` |
-| Controller | `src/controller/GameController.*`, `src/controller/InputValidator.*` |
+| Controller | `src/controller/GameController.*`, `src/controller/InputValidator.*`, `src/controller/ScoreService.*`, `src/controller/SecurityAudit.*` |
 | UI | `src/ui/*` |
 | Platform raylib | `src/platform/*` |
 | Audio | `src/audio/*` |
 | Tes | `tests/test_*.cpp` |
 | Build | `CMakeLists.txt` |
+| CI | `.github/workflows/ci.yml` |
 | Spesifikasi historis | `docs/superpowers/specs/*` |

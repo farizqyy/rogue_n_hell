@@ -17,6 +17,10 @@ class PetRock : public Entity {
   void setBody(Vec2 body);
   void setPos(Pos pos) override;
 
+  char glyph() const override { return 'o'; }
+  ColorId color() const override { return ColorId::Brown; }
+  bool drawnAtBody() const override { return true; }
+
  private:
   Vec2 body_;
 };

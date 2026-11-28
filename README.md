@@ -1,41 +1,78 @@
 # Rogue n Hell
 
-Roguelike bullet hell real-time dengan antarmuka grafis (jendela 960x680). Proyek UAS Pemrograman Berorientasi Objek.
-Bahasa C++17, UI memakai [raylib](https://github.com/raysan5/raylib) 5.5 (ringan, diunduh otomatis oleh CMake), build dengan CMake.
+**Roguelike bullet hell real-time** dengan antarmuka grafis 960×680. Proyek UAS Pemrograman Berorientasi Objek, ditulis dengan C++17, CMake, [raylib](https://github.com/raysan5/raylib) 5.5, dan miniaudio.
 
-Dokumentasi kode lengkap (arsitektur, diagram kelas, SOLID, pola desain, tes, dan pemetaan rubrik): [docs/DOKUMENTASI_KODE.md](docs/DOKUMENTASI_KODE.md).
+![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white)
+![CMake](https://img.shields.io/badge/CMake-3.16%2B-064F8C?logo=cmake&logoColor=white)
+![raylib](https://img.shields.io/badge/GUI-raylib%205.5-000000)
+![tests](https://img.shields.io/badge/tests-23%2F23-brightgreen)
 
-## Cara bermain
+> Dokumentasi arsitektur, diagram kelas, SOLID, pola desain, dan pemetaan rubrik lengkap: **[DOKUMENTASI_KODE.md](DOKUMENTASI_KODE.md)**.
+
+## Daftar Isi
+
+- [Ringkasan Fitur](#ringkasan-fitur)
+- [Cara Bermain](#cara-bermain)
+- [Build dan Jalankan](#build-dan-jalankan)
+- [Audit Keamanan](#audit-keamanan)
+- [CI Lintas Platform](#ci-lintas-platform)
+- [Struktur dan Arsitektur](#struktur-dan-arsitektur)
+- [Pemetaan Rubrik](#pemetaan-rubrik)
+- [Pengujian](#pengujian)
+
+## Ringkasan Fitur
+
+| Fitur | Keterangan |
+|---|---|
+| Peta prosedural | Labirin deterministik dari seed; seed sama menghasilkan run sama |
+| Gerak real-time | Collision lingkaran, corner assist, dan i-frame setelah terkena peluru |
+| Pola peluru | Rain, Sweep, Spiral, dan Cross dengan kesulitan yang naik per lantai |
+| Pet Rock | Mengikuti pemain dengan BFS dan gerak halus di posisi body |
+| Peti dan zona aman | 1–3 peti per ruang loot, berisi Potion dan kadang Wobbly Scroll |
+| Item dan status | Inventory 1–9, Hiccups, Overconfident, bonus skor |
+| Progresi | Turun lewat tangga `>`, skor per langkah/lantai/item, penalti saat tertembak |
+| Papan skor | 10 besar tersimpan di `scores.txt`, tampil di menu dan layar leaderboard |
+| GUI | 4 layar: Menu, Game, Game Over, Leaderboard, dengan tema Frutiger Eco/Y2K |
+
+## Cara Bermain
 
 Jelajahi lantai berbentuk labirin, hindari peluru, buka peti, dan turun lewat tangga `>`.
 
 | Tombol | Fungsi |
 |---|---|
 | `W A S D` atau panah | Bergerak |
-| `1`-`9` | Pakai item nomor tersebut |
+| `1`–`9` | Pakai item pada slot tersebut |
 | `Esc` | Keluar |
 
-Di menu: ketik langsung di kolom Nama/Seed, `Tab` atau panah atas/bawah pindah kolom, kiri/kanan mengganti kesulitan, `Enter` memilih tombol (tombol juga bisa diklik mouse).
-Nama harus 3-16 karakter (huruf, angka, spasi). Seed berupa angka (maksimal 9 digit); kosongkan untuk acak.
-Seed yang sama menghasilkan run yang sama pada build yang sama.
+Di menu: ketik langsung di kolom Nama/Seed, `Tab` atau panah atas/bawah untuk pindah kolom, kiri/kanan untuk mengganti kesulitan, `Enter` untuk memilih tombol. Tombol juga bisa diklik dengan mouse.
 
-Legenda peta (juga tampil di bawah peta saat bermain): `@` kamu, `*` peluru, `o` batu peliharaan, `C` peti, `>` tangga, blok abu-biru `██` = tembok, petak berlatar hijau lumut = zona aman. Lantai biasa dibiarkan kosong.
+- Nama: 3–16 karakter, hanya huruf, angka, dan spasi.
+- Seed: angka maksimal 9 digit; kosongkan untuk acak.
+- Legenda peta: `@` pemain, `*` peluru, `o` Pet Rock, `C` peti, `>` tangga, blok abu-biru `██` tembok, latar hijau lumut zona aman.
+- Inventory maksimal 9 item; bila penuh, peti tidak bisa dibuka.
+- Skor tersimpan di `scores.txt` pada direktori kerja.
 
-Tema tampilan: Frutiger Eco (aqua, hijau daun, langit mutiara, tanpa warna neon) dengan gaya Y2K seperti pemutar media retro: jendela ber-title bar aqua kilap, panel kaca, tombol perak bevel, bar HP seperti slider. Warna ada di `src/ui/Palette.cpp` dan `src/ui/Theme.cpp`; ada tes yang menjaga palet tetap bebas neon dan teksnya terbaca (kontras).
+Tema tampilan: Frutiger Eco (aqua, hijau daun, langit mutiara, tanpa neon) dengan gaya Y2K seperti pemutar media retro. Warna ada di `src/ui/Palette.cpp`, widget di `src/ui/Theme.cpp`, dan ada tes yang menjaga kontras teks.
 
-Ruang loot: sebagian lantai (sekitar 60%) punya satu ruang zona aman berisi 1-3 peti. Peluru tidak bisa masuk ke sana. Jalan ke arah peti untuk membukanya; isinya (Potion, kadang Wobbly Scroll) masuk ke inventory. Inventory maksimal 9 item; bila tidak muat, peti tidak bisa dibuka.
-Skor tersimpan di `scores.txt` pada direktori kerja.
+## Build dan Jalankan
 
-## Build dan jalankan
-
-Butuh compiler C++17, CMake 3.16+, git, dan koneksi internet saat konfigurasi pertama (untuk mengunduh raylib dan miniaudio). Jendela grafis butuh display; tanpa display game menampilkan pesan galat dan keluar. Suara memakai ALSA/PulseAudio/JACK bila ada. Tanpa perangkat suara, game tetap jalan tanpa musik. raylib dibangun TANPA modul audio bawaannya supaya tidak bentrok dengan miniaudio yang dipakai pemutar musik.
+Prasyarat: compiler C++17, CMake 3.16+, git, dan koneksi internet saat konfigurasi pertama (raylib dan miniaudio diunduh otomatis). Jendela grafis membutuhkan display; tanpa display game menampilkan pesan galat dan keluar dengan kode 1.
 
 ### Arch Linux
 
-Paket untuk Debian/Ubuntu: `build-essential cmake git libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`.
-
 ```bash
 sudo pacman -S --needed base-devel cmake git libx11 libxrandr libxinerama libxcursor libxi mesa
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+./build/rogue_n_hell
+```
+
+### Debian/Ubuntu
+
+```bash
+sudo apt install build-essential cmake git libx11-dev libxrandr-dev \
+  libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
 cmake -S . -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
@@ -51,85 +88,138 @@ cmake -S . -B build
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 .\build\Release\rogue_n_hell.exe     # MSVC
-.\build\rogue_n_hell.exe             # MinGW (generator tunggal-konfigurasi)
+.\build\rogue_n_hell.exe             # MinGW (single-config)
 ```
 
-Di Windows tidak perlu paket tambahan (raylib memakai OpenGL bawaan sistem).
-Catatan: build di Arch dan Windows belum dicoba oleh penulis kode; pengujian dilakukan dengan GCC 13 dan Clang di Linux.
+Tidak perlu paket tambahan; raylib memakai OpenGL bawaan Windows. raylib dibangun tanpa modul audio bawaannya agar tidak bentrok dengan miniaudio.
 
-## Musik
+## Audit Keamanan
 
-Letakkan berkas `.mp3`, `.wav`, atau `.flac` di folder `music/` (boleh di subfolder). Saat game dijalankan, semua lagu diacak dan diputar sebagai BGM. Bila sebuah lagu selesai, lagu acak berikutnya diputar; lagu yang sudah diputar disisipkan kembali ke antrian acak (tidak pernah langsung diulang bila ada lagu lain). Tidak ada kontrol musik di dalam game. Jalankan game dari folder proyek agar `music/` ditemukan. Folder kosong, berkas rusak, atau tidak ada perangkat suara tidak membuat game gagal; menu menampilkan status musik.
-
-## Struktur
-
+```bash
+./build/rogue_n_hell --security-audit
 ```
-src/core/        model domain (tanpa UI)
-src/controller/  GameController dan InputValidator (tanpa UI)
-src/ui/          layar, ICanvas, InputFrame, Palette, Theme (widget bergaya Y2K), Viewport (murni, tanpa raylib)
+
+Berjalan tanpa jendela dan memeriksa `scores.txt`:
+
+| Pemeriksaan | Isi |
+|---|---|
+| `score-path` | Berkas tidak ada atau berkas reguler; symlink dan direktori ditolak |
+| `score-format` | `FileScoreStore::load()` berhasil bila berkas ada |
+| `score-permissions` | POSIX: tidak group/world writable; Windows: not applicable |
+| `input-validation` | Nama kosong dan seed non-angka ditolak |
+| `network-mode` | Lolos hanya bila `ROGUE_N_HELL_NETWORK` kosong atau `offline` |
+
+Kode keluar `0` bila semua lolos, `1` bila ada yang gagal. Audit bersifat offline: tidak ada layanan jaringan remote.
+
+## CI Lintas Platform
+
+Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) menjalankan matriks tiga sistem:
+
+| Runner | Build | Tes |
+|---|---|---|
+| `ubuntu-latest` | `cmake --build build --config Release -j4` | `xvfb-run -a ctest --test-dir build --output-on-failure` |
+| `windows-latest` | `cmake --build build --config Release -j4` | `ctest --test-dir build -C Release --output-on-failure -E platform` |
+| `macos-latest` | `cmake --build build --config Release -j4` | `ctest --test-dir build -C Release --output-on-failure -E platform` |
+
+Tes `platform` membutuhkan display sehingga hanya dijalankan di Linux (di bawah Xvfb); `nodisplay` hanya didaftarkan di Linux/BSD. Setiap job juga menjalankan `--security-audit`.
+
+## Struktur dan Arsitektur
+
+```text
+src/core/        model domain (tanpa UI): entity, item, skor, pabrik item
+src/controller/  GameController, InputValidator, ScoreService, SecurityAudit
+src/ui/          layar, ICanvas, InputFrame, Palette, Theme, Viewport
 src/platform/    RaylibCanvas, RaylibInput, Display (satu-satunya kode raylib)
-src/audio/       MiniaudioPlayer (satu-satunya kode yang memakai miniaudio)
+src/audio/       MiniaudioPlayer (satu-satunya kode miniaudio)
+src/main.cpp     perakitan objek dan registry layar
+tests/           satu executable per test_*.cpp + RecordingCanvas
 music/           folder lagu BGM
-src/main.cpp     perakitan objek
-tests/           test_*.cpp, kerangka uji kecil di check.hpp
+.github/         workflow CI lintas platform
 ```
 
-Aliran satu arah: `ui` memanggil `controller`, `controller` memakai `core`. `core` dan `controller` tidak bergantung pada raylib. `ui` hanya mengenal antarmuka `ICanvas` dan `InputFrame`; `platform` mengimplementasikannya dengan raylib (Dependency Inversion), sehingga semua layar bisa diuji tanpa jendela.
-Event handler UI tidak berisi logika bisnis; setiap tombol hanya memanggil satu method `GameController`.
+Aliran dependensi satu arah:
 
-## Pemetaan rubrik ke kelas
+```text
+platform  →  ui  →  controller  →  core
+audio     →  core
+```
+
+`core` dan `controller` tidak bergantung pada raylib. `ui` hanya mengenal `ICanvas` dan `InputFrame`; `platform` mengimplementasikannya dengan raylib (Dependency Inversion), sehingga layar bisa diuji tanpa jendela. Handler UI tipis: membaca input, memanggil satu method controller/service, lalu memperbarui tampilan.
+
+## Pemetaan Rubrik
 
 ### Kelas domain (minimal 6)
-`Dungeon`, `Tile`, `Entity`, `Player`, `PetRock`, `Chest`, `Item`, `Potion`, `Scroll`, `StatusEffect`, `Hiccups`, `Overconfident`, `Achievement`, `WallBumper`, `BulletField`, `BulletPattern`, `StatsTracker`, `ScoreBoard`.
+
+`Dungeon`, `Tile`, `Entity`, `Player`, `PetRock`, `Chest`, `Item`, `Potion`, `Scroll`, `StatusEffect`, `Hiccups`, `Overconfident`, `Achievement`, `WallBumper`, `BulletField`, `BulletPattern`, `StatsTracker`, `ScoreBoard`, `ItemFactory`.
 
 ### Relasi antar kelas
+
 | Relasi | Contoh |
 |---|---|
-| Asosiasi | `GameController` menggunakan `Dungeon`, `FortuneTeller`, dan `InputValidator` |
-| Agregasi | `ScoreBoard` meminjam `IScoreStore&`; `AppContext` meminjam controller, board, stats |
-| Komposisi | `Dungeon` memiliki `Tile` dan seluruh `Entity` (`vector<unique_ptr<Entity>>`); `Chest` memiliki isinya (`vector<shared_ptr<Item>>`); `GameController` memiliki `Dungeon` dan `Rng` |
+| Asosiasi | `Viewport::buildViewport(const GameController&)`; `GameController::openChest(Player&, Chest&)` |
+| Agregasi | `ScoreBoard` meminjam `IScoreStore&`; `AppContext` meminjam controller, board, score service, stats |
+| Komposisi | `Dungeon` memiliki `Tile` dan `vector<unique_ptr<Entity>>`; `GameController` memiliki `unique_ptr<Dungeon>`, `BulletField`, `ItemFactory` |
 
 ### Prinsip OOP
+
 | Prinsip | Bukti |
 |---|---|
-| Enkapsulasi | Data private/protected dengan akses lewat method, mis. `Entity` (HP lewat `takeDamage`), `Dungeon` (grid tidak terbuka) |
-| Inheritance | `Entity` -> `Player`, `PetRock`, `Chest`; `Item` -> `Potion`, `Scroll`; `StatusEffect` -> `Hiccups`, `Overconfident`; `Achievement` -> `WallBumper`; `BulletPattern` -> Rain/Sweep/Spiral/Cross |
-| Polimorfisme | `takeDamage()`, `use()`, `modifyMove()`, `onEvent()`, `update()` dipanggil lewat pointer/referensi kelas dasar |
+| Enkapsulasi | `Entity` menyimpan `hp_`/`pos_` private; `Dungeon` menyimpan grid dan entity private |
+| Inheritance | `Entity` → `Player`, `PetRock`, `Chest`; `Item` → `Potion`, `Scroll`; `StatusEffect` → `Hiccups`, `Overconfident`; `Achievement` → `WallBumper`; `BulletPattern` → Rain/Sweep/Spiral/Cross |
+| Polimorfisme | `Entity::glyph()`, `Item::use()`, `StatusEffect::modifyMove()`, `IGameObserver::onEvent()`, `BulletPattern::update()`, `IScreen::draw()` dipanggil lewat tipe dasar |
 
 ### Kelas abstrak dan interface
-- Kelas abstrak: `Item`, `StatusEffect`, `Achievement`, `BulletPattern`.
-- Interface (semua method murni virtual): `IUsable`, `IGameObserver`, `IScoreStore`, `IScreen`, `ICanvas`, `IMusicPlayer`.
+
+- Kelas abstrak: `Entity` (`glyph()`/`color()`), `Item`, `StatusEffect`, `Achievement`, `BulletPattern`.
+- Interface: `IUsable`, `IGameObserver`, `IScoreStore`, `ICanvas`, `IMusicPlayer`.
 
 ### SOLID
+
 | Prinsip | Penerapan |
 |---|---|
-| S | `InputValidator` hanya memvalidasi; `DungeonGenerator` hanya membangun peta; `Viewport` hanya menyusun grid tampilan; `MusicLibrary` hanya memindai folder; `ShuffleQueue` hanya mengatur urutan lagu |
-| O | Item, status, achievement, dan pola peluru baru cukup subclass/implementasi baru tanpa mengubah pemanggil utama |
+| S | `InputValidator` hanya validasi; `DungeonGenerator` hanya peta; `Viewport` hanya grid; `ScoreService` hanya orkestrasi skor; `SecurityAudit` hanya audit |
+| O | Item baru cukup didaftarkan ke `ItemFactory`; layar dan pola peluru memakai registry, bukan `switch` per subclass |
 | L | Semua `IScoreStore` bisa dipakai `ScoreBoard`; semua `IScreen` bisa dikelola `ScreenManager`; semua `Entity` bisa disimpan `Dungeon` |
-| I | Interface kecil: `IUsable` (satu method), `IGameObserver`, `IScoreStore`, `IScreen` |
-| D | `ScoreBoard` bergantung pada `IScoreStore`, bukan `FileScoreStore`; `Rng` dan observer disuntikkan; layar bergantung pada `GameController`, bukan sebaliknya; `main` memakai `IMusicPlayer`, bukan `MiniaudioPlayer` langsung |
+| I | Interface kecil: `IUsable` satu method, `IGameObserver`, `IScoreStore`, `ICanvas` |
+| D | `ScoreBoard` bergantung pada `IScoreStore`; layar bergantung pada `GameController`/`ICanvas`; `main` memakai `IMusicPlayer` |
 
 ### Pola desain
-- Observer: `GameController` memancarkan `GameEvent` (termasuk `ChestOpened`) ke `IGameObserver` (`StatsTracker`, `Achievement`).
-- Null Object: `NullMusicPlayer` dipakai bila `music/` kosong, sehingga `main` tidak perlu memeriksa nullptr.
-- Template Method: `Achievement::onEvent` bersifat `final` dan memanggil `handle` dan `reset`.
+
+- **Observer** — `GameController` memancarkan `GameEvent` ke `IGameObserver` (`StatsTracker`, `Achievement`).
+- **Template Method** — `Achievement::onEvent()` final memanggil `handle()`/`reset()`.
+- **Factory/Registry** — `ItemFactory`, registry layar di `main.cpp`, registry pola di `BulletPatterns.cpp`.
+- **Null Object** — `NullMusicPlayer` saat `music/` kosong.
+- **Adapter** — `RaylibCanvas`, `MiniaudioPlayer`.
+- **Facade** — `GameController` sebagai satu pintu masuk logika game.
 
 ### Exception handling
-Hierarki `GameException` (turunan `std::runtime_error`): `InvalidInputException`, `InvalidMoveException`, `ScoreFileException`.
-Layar menangkapnya dan menampilkan pesan, bukan crash. Contoh: input nama salah, aksi sebelum run dimulai atau setelah game over, berkas skor gagal ditulis.
+
+Hierarki `GameException` (turunan `std::runtime_error`): `InvalidInputException`, `InvalidMoveException`, `ScoreFileException`. Layar menangkapnya dan menampilkan pesan, bukan crash. `ScoreBoard::add()` transaksional: bila penyimpanan gagal, papan lama tetap utuh.
 
 ### Koleksi STL
-`std::vector` (tile, entity, inventory, papan skor), `std::deque` (log pesan), `std::map` (statistik), `std::optional` (seed), `std::unique_ptr` dan `std::shared_ptr` (kepemilikan).
 
-### UI minimal 3 layar dan validasi input
+`std::vector` (tile, entity, inventory, papan skor), `std::deque` (log), `std::map` (statistik dan registry), `std::optional` (seed), `std::unique_ptr` dan `std::shared_ptr` (kepemilikan).
+
+### GUI dan validasi
+
 - Layar: `MenuScreen`, `GameScreen`, `GameOverScreen`, `LeaderboardScreen`, dikelola `ScreenManager`.
-- Validasi: `InputValidator::validateName` dan `parseSeed`; tombol Start selalu tampil, tetapi diredupkan dengan border merah selama input tidak valid.
+- Validasi: `InputValidator::validateName` dan `parseSeed`; tombol Start diredupkan dan diberi border merah selama input tidak valid.
 
 ## Pengujian
 
-Dua puluh dua executable uji, dijalankan `ctest`: smoke, seed, dungeon, generator, entities, status_items, controller, extras, scores, music, bullets, viewport, canvas, screenmanager, gamescreen, menuscreen, gameover, leaderboard, player, platform, nodisplay.
-- Layar (`gamescreen`, `menuscreen`, `gameover`, `leaderboard`, `screenmanager`) diuji dengan `RecordingCanvas`, kanvas palsu yang mencatat panggilan gambar: tanpa jendela, tanpa display.
-- `entities` menguji `Entity`, `Player`, `PetRock`, `Chest`, dan query entity pada `Dungeon`.
-- `music` menguji `ShuffleQueue`, `MusicLibrary`, `NullMusicPlayer`; `player` menguji `MiniaudioPlayer` dengan backend null miniaudio (tanpa speaker).
-- `platform` menggambar layar sungguhan ke jendela tersembunyi dan butuh display; tanpa display tes melaporkan SKIP. Jalankan `xvfb-run -a ctest --test-dir build -R platform` di mesin headless.
-- `nodisplay` memastikan game tanpa display keluar dengan kode 1 dan pesan galat, bukan crash.
+**23 executable uji**, dijalankan dengan `ctest`:
+
+```text
+smoke · seed · dungeon · generator · entities · status_items · controller
+extras · scores · music · bullets · security · viewport · canvas · theme
+screenmanager · gamescreen · menuscreen · gameover · leaderboard
+player · platform · nodisplay
+```
+
+- Layar (`screenmanager`, `gamescreen`, `menuscreen`, `gameover`, `leaderboard`) diuji dengan `RecordingCanvas`, kanvas palsu tanpa jendela.
+- `security` menguji `SecurityAudit`: path, format, izin, validasi input, mode jaringan.
+- `dungeon` menguji move `Dungeon`, `removeEntity`, dan konsistensi daftar entity bertipe.
+- `platform` menggambar layar nyata ke jendela tersembunyi; butuh display dan melaporkan SKIP bila tidak ada.
+- `nodisplay` memastikan game tanpa display keluar dengan kode 1 dan pesan galat.
+
+Status lokal: **23/23 lulus** (GCC 13, Linux). CI Linux/Windows/macOS sudah dikonfigurasi, tetapi belum dijalankan; klaim multi-platform menunggu hasil CI hijau.

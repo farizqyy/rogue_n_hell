@@ -6,9 +6,11 @@
 
 #include "check.hpp"
 #include "core/Entity.hpp"
+#include "core/Exceptions.hpp"
 #include "core/Hiccups.hpp"
 #include "core/IUsable.hpp"
 #include "core/Item.hpp"
+#include "core/ItemFactory.hpp"
 #include "core/Overconfident.hpp"
 #include "core/Player.hpp"
 #include "core/Potion.hpp"
@@ -175,6 +177,17 @@ void testScrollAddsHiccups() {
   CHECK_EQ(player.statuses().size(), static_cast<std::size_t>(2));
 }
 
+void testItemFactoryDefaultsAndRegistration() {
+  ItemFactory factory;
+  CHECK_EQ(factory.create("potion")->name(), std::string("Potion"));
+  CHECK_EQ(factory.create("scroll")->name(), std::string("Wobbly Scroll"));
+  CHECK_THROWS(factory.create("missing"), InvalidMoveException);
+
+  // Registrasi ulang id yang sudah ada menggantikan pembuat lamanya.
+  factory.registerItem("potion", [] { return std::make_shared<Potion>(); });
+  CHECK_EQ(factory.create("potion")->name(), std::string("Potion"));
+}
+
 void testInventoryPolymorphism() {
   Player player("Tes", Pos{1, 1});
   player.inventory().push_back(std::make_shared<Potion>());
@@ -203,6 +216,7 @@ int main() {
   testStatusesOnEntityViaBasePointer();
   testPotionHealsCapped();
   testScrollAddsHiccups();
+  testItemFactoryDefaultsAndRegistration();
   testInventoryPolymorphism();
   return check_summary();
 }

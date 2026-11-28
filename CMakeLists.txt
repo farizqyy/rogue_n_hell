@@ -39,7 +39,7 @@ function(add_rogue_test name)
 endfunction()
 
 # Tes didaftarkan hanya bila berkasnya sudah ada (dikirim bertahap per batch).
-foreach(t smoke seed dungeon generator entities status_items controller extras scores music bullets)
+foreach(t smoke seed dungeon generator entities status_items controller extras scores music bullets security)
   if(EXISTS ${CMAKE_SOURCE_DIR}/tests/test_${t}.cpp)
     add_rogue_test(${t})
   endif()

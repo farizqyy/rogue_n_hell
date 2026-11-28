@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "controller/GameController.hpp"
+#include "controller/ScoreService.hpp"
 #include "core/Achievement.hpp"
 #include "core/ScoreBoard.hpp"
 #include "core/StatsTracker.hpp"
@@ -19,6 +20,7 @@ namespace rogue {
 struct AppContext {
   GameController& controller;
   ScoreBoard& board;
+  ScoreService& scores;
   ScreenManager& screens;
   StatsTracker& stats;
   const std::vector<std::unique_ptr<Achievement>>& achievements;

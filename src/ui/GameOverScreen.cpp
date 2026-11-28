@@ -4,8 +4,6 @@
 #include <string>
 
 #include "core/Exceptions.hpp"
-#include "core/Rng.hpp"
-#include "core/TitleGenerator.hpp"
 #include "ui/Palette.hpp"
 #include "ui/Theme.hpp"
 
@@ -37,12 +35,10 @@ GameOverScreen::GameOverScreen(AppContext& context) : context_(context) { saveSc
 
 void GameOverScreen::saveScore() {
   const RunSummary s = context_.controller.summary();
-  Rng rng(std::random_device{}());
-  title_ = TitleGenerator{}.titleFor(s.score, rng);
   try {
-    // reload dulu supaya berkas yang rusak tidak tertimpa diam-diam.
-    context_.board.reload();
-    context_.board.add(ScoreEntry{context_.controller.playerName(), s.score, title_});
+    title_ = context_
+                 .scores.record(context_.controller.playerName(), s.score)
+                 .title;
   } catch (const GameException& error) {
     message_ = error.what();
   }

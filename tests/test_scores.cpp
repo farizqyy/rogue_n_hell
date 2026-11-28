@@ -6,9 +6,11 @@
 #include <vector>
 
 #include "check.hpp"
+#include "controller/ScoreService.hpp"
 #include "core/Exceptions.hpp"
 #include "core/FileScoreStore.hpp"
 #include "core/IScoreStore.hpp"
+#include "core/Rng.hpp"
 #include "core/ScoreBoard.hpp"
 
 using namespace rogue;
@@ -155,13 +157,12 @@ void testTiesKeepOlderFirst() {
   CHECK_EQ(board.top()[2].name, std::string("Kedua"));
 }
 
-void testAddKeepsEntryEvenWhenSaveFails() {
+void testAddDoesNotKeepEntryWhenSaveFails() {
   FailingStore store;
   ScoreBoard board(store);
   CHECK_THROWS(board.add(ScoreEntry{"Budi", 10, "G"}), ScoreFileException);
-  // Papan skor di memori tetap berisi, supaya layar bisa menampilkannya.
-  CHECK_EQ(board.top().size(), static_cast<std::size_t>(1));
-  CHECK_EQ(board.top()[0].name, std::string("Budi"));
+  // Papan lama tetap utuh: entri yang gagal disimpan tidak boleh tampil.
+  CHECK(board.top().empty());
 }
 
 // --- FileScoreStore ---------------------------------------------------------
@@ -309,6 +310,33 @@ void testEntriesThatWouldCorruptFileAreRejected() {
   fs::remove(path);
 }
 
+void testScoreServiceRecordsEntry() {
+  MemoryStore store;
+  store.data = {ScoreEntry{"Lama", 50, "Gelar Lama"}};
+  ScoreBoard board(store);
+  Rng rng(7);
+  ScoreService service(board, rng);
+
+  const ScoreEntry entry = service.record("Budi", 120);
+  CHECK_EQ(entry.name, std::string("Budi"));
+  CHECK_EQ(entry.score, 120);
+  CHECK(!entry.title.empty());
+  CHECK_EQ(store.loads, 1);  // reload dulu supaya data lama tidak tertimpa
+  CHECK_EQ(store.saves, 1);
+  CHECK_EQ(board.top().size(), static_cast<std::size_t>(2));
+  CHECK_EQ(board.top()[0].name, std::string("Budi"));
+}
+
+void testScoreServicePropagatesStoreFailure() {
+  FailingStore store;
+  ScoreBoard board(store);
+  Rng rng(7);
+  ScoreService service(board, rng);
+  CHECK_THROWS(service.record("Budi", 10), ScoreFileException);
+  // Papan lama tetap utuh saat penyimpanan gagal.
+  CHECK(board.top().empty());
+}
+
 }  // namespace
 
 int main() {
@@ -317,7 +345,7 @@ int main() {
   testReloadKeepsOrderOfTies();
   testAddSortsTruncatesAndSaves();
   testTiesKeepOlderFirst();
-  testAddKeepsEntryEvenWhenSaveFails();
+  testAddDoesNotKeepEntryWhenSaveFails();
   testFileRoundTrip();
   testMissingFileMeansEmpty();
   testCorruptLinesThrow();
@@ -325,5 +353,7 @@ int main() {
   testUnwritablePathThrows();
   testDirectoryAsFileThrows();
   testEntriesThatWouldCorruptFileAreRejected();
+  testScoreServiceRecordsEntry();
+  testScoreServicePropagatesStoreFailure();
   return check_summary();
 }

@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+            libxi-dev libgl1-mesa-dev xvfb
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release -j4
+
+      - name: Test (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ctest --test-dir build --output-on-failure
+
+      - name: Test (Windows and macOS)
+        if: runner.os != 'Linux'
+        run: ctest --test-dir build -C Release --output-on-failure -E platform
+
+      - name: Security audit (Linux)
+        if: runner.os == 'Linux'
+        run: ./build/rogue_n_hell --security-audit
+
+      - name: Security audit (Windows)
+        if: runner.os == 'Windows'
+        run: .\build\Release\rogue_n_hell.exe --security-audit
+
+      - name: Security audit (macOS)
+        if: runner.os == 'macOS'
+        run: ./build/rogue_n_hell --security-audit

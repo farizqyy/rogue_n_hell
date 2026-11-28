@@ -4,21 +4,9 @@
 #include <vector>
 
 #include "controller/GameController.hpp"
+#include "core/Color.hpp"
 
 namespace rogue {
-
-// Warna logis sebuah petak. Lapisan UI (Palette) yang menerjemahkannya ke warna
-// layar; file ini sengaja TANPA include UI/raylib agar bisa diuji.
-enum class ColorId {
-  Default,
-  Dim,         // dinding (UI menggambarnya sebagai blok penuh)
-  Yellow,      // tangga
-  Cyan,        // pemain
-  Red,         // peluru
-  Brown,       // Pet Rock
-  LightGreen,  // peti
-  DarkGreen    // lantai zona aman (latar hijau, glyph ' ')
-};
 
 struct Cell {
   char glyph = ' ';

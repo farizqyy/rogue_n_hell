@@ -13,6 +13,7 @@
 #include "core/FortuneTeller.hpp"
 #include "core/GameEvent.hpp"
 #include "core/IGameObserver.hpp"
+#include "core/ItemFactory.hpp"
 #include "core/Rng.hpp"
 #include "core/Types.hpp"
 
@@ -20,6 +21,7 @@ namespace rogue {
 
 class BulletPattern;
 class Chest;
+class PetRock;
 class Player;
 
 enum class Difficulty { Mudah, Normal, Sulit };
@@ -78,6 +80,10 @@ class GameController {
   std::vector<std::string> inventoryNames() const;
   std::vector<std::string> statusNames() const;
 
+  // Pet Rock di lantai ini, atau nullptr bila tidak ada. Dipakai UI untuk
+  // menggambar batu di posisi body tanpa RTTI.
+  const PetRock* petRock() const;
+
  private:
   void requireRunning() const;
   Player& player();
@@ -104,6 +110,7 @@ class GameController {
   Rng rng_;
   FortuneTeller fortuneTeller_;
   DungeonGenerator generator_;
+  ItemFactory items_;
   std::unique_ptr<Dungeon> dungeon_;
   std::unique_ptr<BulletPattern> pattern_;
   BulletField bullets_;

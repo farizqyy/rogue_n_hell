@@ -14,10 +14,9 @@
 #include "core/Chest.hpp"
 #include "core/Exceptions.hpp"
 #include "core/Item.hpp"
+#include "core/ItemFactory.hpp"
 #include "core/PetRock.hpp"
 #include "core/Player.hpp"
-#include "core/Potion.hpp"
-#include "core/Scroll.hpp"
 #include "core/Seed.hpp"
 #include "core/Tile.hpp"
 
@@ -238,8 +237,8 @@ void GameController::startRun(const std::string& name,
   fortune_ = fortuneTeller_.fortune(rng_);  // tepat setelah seed
 
   auto hero = std::make_unique<Player>(cleanName, Pos{});
-  hero->inventory().push_back(std::make_shared<Potion>());
-  hero->inventory().push_back(std::make_shared<Scroll>());
+  hero->inventory().push_back(items_.create("potion"));
+  hero->inventory().push_back(items_.create("scroll"));
   buildFloor(std::move(hero));
 
   active_ = true;
@@ -255,7 +254,7 @@ void GameController::buildFloor(std::unique_ptr<Player> hero) {
       generator_.generate(kMapWidth, kMapHeight, floorRng, floorSeed_));
   const Pos start = dungeon_->start();
   hero->setPos(start);
-  dungeon_->add(std::move(hero));
+  dungeon_->addPlayer(std::move(hero));
   placePetRock(start);
   placeChests();
 
@@ -275,7 +274,7 @@ void GameController::placePetRock(Pos start) {
     const Pos p = step(start, dir);
     if (dungeon_->inBounds(p) && dungeon_->tile(p).isWalkable() &&
         dungeon_->entityAt(p) == nullptr) {
-      dungeon_->add(std::make_unique<PetRock>(p));
+      dungeon_->addPetRock(std::make_unique<PetRock>(p));
       return;
     }
   }
@@ -307,12 +306,12 @@ void GameController::placeChests() {
     candidates.erase(candidates.begin() + static_cast<std::ptrdiff_t>(chosen));
 
     std::vector<std::shared_ptr<Item>> loot;
-    loot.push_back(std::make_shared<Potion>());
+    loot.push_back(items_.create("potion"));
     if (seededChance(floorSeed_, 0x2003u + static_cast<std::uint32_t>(i),
                      kChestScrollChance)) {
-      loot.push_back(std::make_shared<Scroll>());
+      loot.push_back(items_.create("scroll"));
     }
-    dungeon_->add(std::make_unique<Chest>(p, std::move(loot)));
+    dungeon_->addChest(std::make_unique<Chest>(p, std::move(loot)));
   }
 }
 
@@ -435,11 +434,7 @@ void GameController::moveBody(Vec2 move, float dt) {
 
 void GameController::followWithPetRock(float dt) {
   Player& me = player();
-  PetRock* rock = nullptr;
-  for (auto& entity : dungeon_->entities()) {
-    rock = dynamic_cast<PetRock*>(entity.get());
-    if (rock != nullptr) break;
-  }
+  PetRock* rock = dungeon_->petRock();
   if (rock == nullptr) return;
   if (manhattan(rock->pos(), me.pos()) <= 1) return;
 
@@ -463,8 +458,7 @@ void GameController::followWithPetRock(float dt) {
 void GameController::openChestsOnContact() {
   Player& me = player();
   Chest* touched = nullptr;
-  for (auto& entity : dungeon_->entities()) {
-    Chest* chest = dynamic_cast<Chest*>(entity.get());
+  for (Chest* chest : dungeon_->chests()) {
     if (chest == nullptr || !chest->isAlive()) continue;
     const Vec2 center{static_cast<float>(chest->pos().x) + 0.5f,
                       static_cast<float>(chest->pos().y) + 0.5f};
@@ -523,13 +517,8 @@ void GameController::openChest(Player& me, Chest& chest) {
     me.inventory().push_back(item);
   }
 
-  const Entity* dead = &chest;
-  auto& all = dungeon_->entities();
-  all.erase(std::remove_if(all.begin(), all.end(),
-                           [dead](const std::unique_ptr<Entity>& e) {
-                             return e.get() == dead;
-                           }),
-            all.end());
+  if (blockedChest_ == &chest) blockedChest_ = nullptr;
+  dungeon_->removeEntity(chest);
 
   emit(EventType::ChestOpened, names, static_cast<int>(loot.size()));
   pushLog("You opened the Chest. It contained: " + names + ".");
@@ -575,12 +564,8 @@ void GameController::tickStatuses(float dt) {
 // ---------------------------------------------------------------------------
 
 std::unique_ptr<Player> GameController::extractPlayer() {
-  for (auto& e : dungeon_->entities()) {
-    if (dynamic_cast<Player*>(e.get()) != nullptr) {
-      return std::unique_ptr<Player>(static_cast<Player*>(e.release()));
-    }
-  }
-  throw InvalidMoveException("Player not found on the map.");
+  if (!dungeon_) throw InvalidMoveException("Player not found on the map.");
+  return dungeon_->releasePlayer();
 }
 
 void GameController::descend() {
@@ -651,8 +636,7 @@ std::vector<std::string> GameController::statusNames() const {
 // ---------------------------------------------------------------------------
 
 Player& GameController::player() {
-  Entity* found = dungeon_ ? dungeon_->player() : nullptr;
-  Player* hero = dynamic_cast<Player*>(found);
+  Player* hero = dungeon_ ? dungeon_->player() : nullptr;
   if (hero == nullptr) {
     throw InvalidMoveException("No game is running.");
   }
@@ -660,12 +644,15 @@ Player& GameController::player() {
 }
 
 const Player& GameController::player() const {
-  const Entity* found = dungeon_ ? std::as_const(*dungeon_).player() : nullptr;
-  const Player* hero = dynamic_cast<const Player*>(found);
+  const Player* hero = dungeon_ ? std::as_const(*dungeon_).player() : nullptr;
   if (hero == nullptr) {
     throw InvalidMoveException("No game is running.");
   }
   return *hero;
+}
+
+const PetRock* GameController::petRock() const {
+  return dungeon_ ? dungeon_->petRock() : nullptr;
 }
 
 void GameController::emit(EventType type, const std::string& detail, int value) {

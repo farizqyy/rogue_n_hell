@@ -22,6 +22,9 @@ class Chest : public Entity {
   // Menyerahkan seluruh isi dan mengosongkan peti.
   std::vector<std::shared_ptr<Item>> takeLoot();
 
+  char glyph() const override { return 'C'; }
+  ColorId color() const override { return ColorId::LightGreen; }
+
  private:
   std::vector<std::shared_ptr<Item>> loot_;
 };
