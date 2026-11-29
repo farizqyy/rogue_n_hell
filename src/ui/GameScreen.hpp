@@ -13,7 +13,20 @@ namespace rogue {
 // semua aturan game ada di GameController.
 class GameScreen : public IScreen {
  public:
+  // Efek visual yang diskalakan dari besar damage yang diterima.
+  struct HitEffect {
+    float shakeX = 0.0f;
+    float shakeY = 0.0f;
+    int border = 0;
+    int textSize = 0;
+    int rise = 0;
+  };
+
   explicit GameScreen(AppContext& context);
+
+  // Pemetaan damage (kBulletDamageMin..Max) ke intensitas efek. Murni agar
+  // bisa diuji tanpa bergantung pada RNG.
+  static HitEffect effectForDamage(int damage);
 
   void update(const InputFrame& input) override;
   void draw(ICanvas& canvas) const override;
@@ -45,6 +58,11 @@ class GameScreen : public IScreen {
   float shakeClock_ = 0.0f;  // fase gelombang shake
   Vec2 popupPos_{};          // posisi dunia saat hit
   int popupDamage_ = 0;
+  float shakeAmpX_ = 0.0f;   // amplitudo sesuai damage terakhir
+  float shakeAmpY_ = 0.0f;
+  int flashThickness_ = 0;   // ketebalan border puncak
+  int popupSize_ = 0;
+  int popupRise_ = 0;
 };
 
 }  // namespace rogue

@@ -39,9 +39,9 @@ struct RunSummary {
 // logika: tidak bergantung pada library tampilan.
 class GameController {
  public:
-  // Peluru memberi damage acak dalam rentang ini (50.000 +/- 10.000).
-  static constexpr int kBulletDamageMin = 40'000;
-  static constexpr int kBulletDamageMax = 60'000;
+  // Peluru memberi damage acak dalam rentang ini (50.000 +/- 30.000).
+  static constexpr int kBulletDamageMin = 20'000;
+  static constexpr int kBulletDamageMax = 80'000;
   // I-frame singkat setelah kena hit agar damage besar tetap terasa.
   static constexpr float kInvulnerableSeconds = 0.35f;
 

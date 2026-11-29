@@ -47,9 +47,6 @@ constexpr int kSmallSize = 16;
 constexpr float kShakeSeconds = 0.30f;
 constexpr float kFlashSeconds = 0.45f;
 constexpr float kPopupSeconds = 0.70f;
-constexpr float kShakeX = 6.0f;
-constexpr float kShakeY = 4.0f;
-constexpr int kPopupSize = 22;
 
 // 1000000 -> "1,000,000" agar angka besar mudah dibaca di HUD.
 std::string formatThousands(int value) {
@@ -111,6 +108,28 @@ void drawCellClipped(ICanvas& canvas, int x, int y, char glyph, ColorId color,
 GameScreen::GameScreen(AppContext& context)
     : context_(context), lastHp_(context.controller.playerHp()) {}
 
+GameScreen::HitEffect GameScreen::effectForDamage(int damage) {
+  const float span = static_cast<float>(GameController::kBulletDamageMax -
+                                        GameController::kBulletDamageMin);
+  float t = 0.0f;
+  if (span > 0.0f) {
+    t = (static_cast<float>(damage) -
+         static_cast<float>(GameController::kBulletDamageMin)) /
+        span;
+  }
+  t = std::clamp(t, 0.0f, 1.0f);
+  const auto lerp = [t](float low, float high) {
+    return low + (high - low) * t;
+  };
+  HitEffect effect;
+  effect.shakeX = lerp(2.0f, 5.0f);
+  effect.shakeY = lerp(1.5f, 3.5f);
+  effect.border = static_cast<int>(std::lround(lerp(6.0f, 30.0f)));
+  effect.textSize = static_cast<int>(std::lround(lerp(26.0f, 44.0f)));
+  effect.rise = static_cast<int>(std::lround(lerp(36.0f, 56.0f)));
+  return effect;
+}
+
 // ---------------------------------------------------------------------------
 // Input: dt + vektor gerak real-time
 // ---------------------------------------------------------------------------
@@ -158,9 +177,15 @@ void GameScreen::update(const InputFrame& input) {
 }
 
 void GameScreen::triggerHit(int damage) {
+  const HitEffect effect = effectForDamage(damage);
   shake_ = kShakeSeconds;
   flash_ = kFlashSeconds;
   popup_ = kPopupSeconds;
+  shakeAmpX_ = effect.shakeX;
+  shakeAmpY_ = effect.shakeY;
+  flashThickness_ = effect.border;
+  popupSize_ = effect.textSize;
+  popupRise_ = effect.rise;
   popupPos_ = context_.controller.playerBody();
   popupDamage_ = damage;
 }
@@ -169,8 +194,8 @@ Vec2 GameScreen::cameraForDraw() const {
   Vec2 camera = cameraOrigin(context_.controller, kViewW, kViewH);
   if (shake_ <= 0.0f) return camera;
   const float strength = shake_ / kShakeSeconds;
-  camera.x += std::sin(shakeClock_ * 90.0f) * kShakeX * strength;
-  camera.y += std::cos(shakeClock_ * 70.0f) * kShakeY * strength;
+  camera.x += std::sin(shakeClock_ * 90.0f) * shakeAmpX_ * strength;
+  camera.y += std::cos(shakeClock_ * 70.0f) * shakeAmpY_ * strength;
   return camera;
 }
 
@@ -225,8 +250,9 @@ void GameScreen::draw(ICanvas& canvas) const {
 void GameScreen::drawHitOverlay(ICanvas& canvas) const {
   const Rgb red = colorOf(ColorId::Red);
   if (flash_ > 0.0f) {
-    const int thickness =
-        2 + static_cast<int>(std::lround(8.0f * flash_ / kFlashSeconds));
+    const int thickness = std::max(
+        1, static_cast<int>(std::lround(
+               static_cast<float>(flashThickness_) * flash_ / kFlashSeconds)));
     canvas.fillRect(0, 0, kWindowW, thickness, red);
     canvas.fillRect(0, kWindowH - thickness, kWindowW, thickness, red);
     canvas.fillRect(0, 0, thickness, kWindowH, red);
@@ -241,11 +267,12 @@ void GameScreen::drawHitOverlay(ICanvas& canvas) const {
       kMapY + static_cast<int>(std::lround((popupPos_.y - camera.y) * kTile));
   const float progress = 1.0f - popup_ / kPopupSeconds;
   const std::string text = "-" + formatThousands(popupDamage_);
-  const int w = canvas.textWidth(text, kPopupSize);
-  const int rise = static_cast<int>(std::lround(44.0f * progress));
+  const int w = canvas.textWidth(text, popupSize_);
+  const int rise = static_cast<int>(std::lround(popupRise_ * progress));
   const int x = std::clamp(cx - w / 2, 0, kWindowW - w);
-  const int y = std::clamp(baseY - 24 - rise, 0, kWindowH - kPopupSize);
-  canvas.text(text, x, y, kPopupSize, red);
+  const int y = std::clamp(baseY - popupSize_ / 2 - rise, 0,
+                           kWindowH - popupSize_);
+  canvas.text(text, x, y, popupSize_, red);
 }
 
 void GameScreen::drawMap(ICanvas& canvas) const {

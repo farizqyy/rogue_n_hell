@@ -356,18 +356,44 @@ void testHitShowsRedBorderAndDamagePopup() {
   CHECK(fx.controller.lastDamage() <= GameController::kBulletDamageMax);
 
   const RecordingCanvas canvas = render(screen);
+  const GameScreen::HitEffect effect =
+      GameScreen::effectForDamage(fx.controller.lastDamage());
   bool popup = false;
   for (const auto& t : canvas.texts()) {
     if (!(t.color == colorOf(ColorId::Red)) || t.text.size() < 2) continue;
-    if (t.text[0] == '-' && t.h == 22) popup = true;
+    if (t.text[0] == '-' && t.h == effect.textSize) popup = true;
   }
   CHECK(popup);
 
   bool border = false;
   for (const auto& r : canvas.rects(colorOf(ColorId::Red))) {
-    if (r.x == 0 && r.y == 0 && r.w == kW) border = true;
+    if (r.x == 0 && r.y == 0 && r.w == kW) {
+      border = true;
+      CHECK(r.h >= 6 && r.h <= 30);
+    }
   }
   CHECK(border);
+}
+
+// (l) Efek membesar mengikuti damage.
+void testHitEffectsScaleWithDamage() {
+  const auto low =
+      GameScreen::effectForDamage(GameController::kBulletDamageMin);
+  const auto high =
+      GameScreen::effectForDamage(GameController::kBulletDamageMax);
+  CHECK(low.shakeX < high.shakeX);
+  CHECK(low.shakeY < high.shakeY);
+  CHECK(low.border < high.border);
+  CHECK(low.textSize < high.textSize);
+  CHECK(low.rise < high.rise);
+  CHECK_EQ(low.border, 6);
+  CHECK_EQ(high.border, 30);
+  CHECK_EQ(low.textSize, 26);
+  CHECK_EQ(high.textSize, 44);
+
+  // Damage di luar rentang dijepit ke batas.
+  CHECK_EQ(GameScreen::effectForDamage(0).border, 6);
+  CHECK_EQ(GameScreen::effectForDamage(999'999).border, 30);
 }
 
 // (j) Heal tidak boleh memicu efek hit.
@@ -418,6 +444,7 @@ int main() {
   testGameOverIsScheduledOnce();
   testWorstCaseLayoutFits();
   testHitShowsRedBorderAndDamagePopup();
+  testHitEffectsScaleWithDamage();
   testHealDoesNotTriggerHitEffects();
   testEscapeRecordsScoreAndReturnsToMenu();
   return check_summary();

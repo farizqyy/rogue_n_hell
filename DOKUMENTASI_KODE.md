@@ -342,7 +342,8 @@ Pet Rock tidak bisa dilukai. Di layar, Pet Rock digambar terpisah di posisi body
 - `BulletField::advance()` memindahkan peluru dan membuang yang keluar peta atau masuk safe zone.
 - Peluru menembus tembok.
 - `removeHits(playerBody, kPlayerHitRadius)` memeriksa tabrakan dengan radius 0.25.
-- Satu hit mengurangi HP sebesar damage acak 40.000–60.000 (`kBulletDamageMin`..`kBulletDamageMax`), mengurangi skor 10, memberi i-frame 0,35 detik, dan memancarkan `Attacked` beserta nilai damage.
+- Satu hit mengurangi HP sebesar damage acak 20.000–80.000 (`kBulletDamageMin`..`kBulletDamageMax`), mengurangi skor 10, memberi i-frame 0,35 detik, dan memancarkan `Attacked` beserta nilai damage.
+- `GameScreen::effectForDamage()` memetakan besar damage ke intensitas efek: shake 2–5 px, border 6–30 px, teks 26–44 px.
 - RNG damage terpisah (`damageRng_`) di-seed dari `runSeed_`, sehingga urutan acak status effect tidak berubah.
 - `lastDamage_` menyimpan damage terakhir agar UI bisa menampilkan angka penuh walau HP terpotong ke 0.
 - Jika HP habis, `PlayerDied` dipancarkan dan run berakhir.
@@ -542,7 +543,7 @@ Catatan kejujuran untuk pemeriksaan:
 | Layar | Isi |
 |---|---|
 | `MenuScreen` | Nama, seed, difficulty, tombol Start/Leaderboard/Quit, leaderboard 5 besar. |
-| `GameScreen` | Peta, peluru, Pet Rock, pemain, HUD, log, legenda, footer bantuan; efek hit berupa camera shake, border merah, dan angka damage melayang. |
+| `GameScreen` | Peta, peluru, Pet Rock, pemain, HUD, log, legenda, footer bantuan; efek hit berupa camera shake, border merah, dan angka damage melayang yang besarnya mengikuti damage. |
 | `GameOverScreen` | Ringkasan run, achievement, statistik, leaderboard, tombol Play Again/Menu. |
 | `LeaderboardScreen` | 10 besar dengan rank, nama, skor, gelar, dan tombol Back. |
 
