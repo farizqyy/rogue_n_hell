@@ -266,6 +266,37 @@ void testLegend() {
   CHECK_EQ(redBullets, 1);
 }
 
+// Tema Aero: tile dinding punya kilau atas, gauge HP berbentuk gel, dan
+// swatch legenda ikut mengkilap.
+void testAeroSurfaceDetails() {
+  Fixture fx;
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+
+  const Rgb wall = colorOf(ColorId::Dim);
+  bool wallGloss = false;
+  for (const auto& r : canvas.rects(theme::lighten(wall, 0.35f)))
+    if (r.w == kTile && r.h == 3 && r.y >= kMapY && r.y < 500) wallGloss = true;
+  CHECK(wallGloss);
+
+  bool gauge = false;
+  for (const auto& r : canvas.roundFills(colorOf(ColorId::LightGreen)))
+    if (r.x == 596 && r.h == 14) gauge = true;
+  CHECK(gauge);
+
+  bool specular = false;
+  for (const auto& r : canvas.roundFills(theme::kSpecular))
+    if (r.h == 2 && r.y < 500) specular = true;
+  CHECK(specular);
+
+  bool legendGloss = false;
+  for (const auto& r : canvas.rects(theme::lighten(wall, 0.35f)))
+    if (r.w == 20 && r.h == 3 && r.y >= 590) legendGloss = true;
+  CHECK(legendGloss);
+
+  CHECK(canvas.allInside(kW, kH));
+}
+
 // Tema: latar langit penuh, lantai peta berupa panel kaca, HUD berupa jendela.
 void testThemedLook() {
   Fixture fx;
@@ -439,6 +470,7 @@ int main() {
   testPetRockUsesBodyPosition();
   testHudShowsFullInventory();
   testLegend();
+  testAeroSurfaceDetails();
   testThemedLook();
   testInputMapsToController();
   testGameOverIsScheduledOnce();

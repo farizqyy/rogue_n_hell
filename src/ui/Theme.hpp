@@ -6,19 +6,27 @@
 
 namespace rogue {
 
-// Widget bersama bertema Frutiger Eco + Y2K (pemutar media retro). Semua layar
-// memakai ini supaya tampilannya seragam dan tak ada logika bisnis di UI.
+// Widget bersama bertema Frutiger Aero: kaca kilap, langit-rumput, dan gel
+// aqua. Semua layar memakai ini supaya tampilannya seragam dan tak ada logika
+// bisnis di UI.
 namespace theme {
 
 inline constexpr int kTitleBarH = 26;
+inline constexpr int kPanelRadius = 8;
+inline constexpr int kTitleGlossAlpha = 100;  // alpha kilau di title bar
 
-extern const Rgb kSkyTop, kSkyBottom;        // latar jendela (langit mutiara)
+extern const Rgb kSkyTop, kSkyBottom;        // latar jendela (langit)
+extern const Rgb kGrassTop, kGrassBottom;    // pita rumput di bawah
 extern const Rgb kAquaTop, kAquaBottom;      // title bar kilap
+extern const Rgb kTitleShine;                // kilau atas title bar
 extern const Rgb kTitleText;                 // teks di title bar
-extern const Rgb kGlass, kEdge;              // panel kaca dan tepinya
-extern const Rgb kSilver, kSilverLight, kSilverDark;  // tombol perak bevel
-extern const Rgb kLeaf;                      // tombol fokus (hijau daun)
+extern const Rgb kAquaDeep;                  // bayangan/tepi biru tua
+extern const Rgb kGlass, kGlassShine, kGlassBottom;  // panel kaca
+extern const Rgb kEdge;                      // tepi panel
+extern const Rgb kSilver, kSilverLight, kSilverDark;  // tombol perak-biru
+extern const Rgb kLeaf;                      // tombol fokus (hijau limau)
 extern const Rgb kInk;                       // teks utama
+extern const Rgb kShadow, kSpecular;         // bayangan dan kilau ber-alpha
 
 bool inRect(int px, int py, int x, int y, int w, int h);
 
@@ -27,11 +35,18 @@ std::string fit(const ICanvas& canvas, std::string s, int size, int maxWidth);
 
 void background(ICanvas& canvas, int w, int h);
 void panel(ICanvas& canvas, int x, int y, int w, int h);
+// Viewport peta: kaca persegi dengan kilau tipis, tanpa sudut tumpul.
+void viewport(ICanvas& canvas, int x, int y, int w, int h);
 // Panel + title bar aqua kilap berisi judul dan tombol "[_][o][x]". Isi mulai
 // di y + kTitleBarH.
 void window(ICanvas& canvas, int x, int y, int w, int h, const std::string& title);
 void button(ICanvas& canvas, int x, int y, int w, int h, const std::string& label, int size,
             bool focused, bool enabled = true);
+
+Rgb lighten(Rgb color, float amount);
+Rgb darken(Rgb color, float amount);
+// Lapisan gel (bagian atas terang, bawah memantul) di atas permukaan `face`.
+void gloss(ICanvas& canvas, int x, int y, int w, int h, Rgb face);
 
 }  // namespace theme
 }  // namespace rogue

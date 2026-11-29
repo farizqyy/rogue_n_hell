@@ -1,4 +1,4 @@
-// Tes tema Frutiger Eco / Y2K: palet bebas neon, kontras teks, dan widget bersama.
+// Tes tema Frutiger Aero: palet bebas neon, kontras teks, kaca, dan gel.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -37,9 +37,14 @@ const ColorId kAllColors[] = {ColorId::Default, ColorId::Dim,   ColorId::Yellow,
 // Tidak ada warna neon: selisih kanal maksimum-minimum <= 140 (0,55).
 void testNoNeon() {
   for (ColorId id : kAllColors) CHECK(chroma(colorOf(id)) <= 140);
-  const Rgb chrome[] = {theme::kSkyTop,  theme::kSkyBottom,   theme::kAquaTop,  theme::kAquaBottom,
-                        theme::kGlass,   theme::kEdge,        theme::kSilver,   theme::kSilverLight,
-                        theme::kSilverDark, theme::kLeaf,     theme::kInk};
+  const Rgb chrome[] = {
+      theme::kSkyTop,      theme::kSkyBottom, theme::kGrassTop,
+      theme::kGrassBottom, theme::kAquaTop,   theme::kAquaBottom,
+      theme::kTitleShine,  theme::kTitleText, theme::kAquaDeep,
+      theme::kGlass,       theme::kGlassShine, theme::kGlassBottom,
+      theme::kEdge,        theme::kSilver,    theme::kSilverLight,
+      theme::kSilverDark,  theme::kLeaf,      theme::kInk,
+      theme::kShadow,      theme::kSpecular};
   for (const Rgb& c : chrome) CHECK(chroma(c) <= 140);
 }
 
@@ -50,11 +55,20 @@ void testTextContrast() {
   for (ColorId id : text) CHECK(contrast(colorOf(id), theme::kGlass) >= 3.0);
   CHECK(contrast(theme::kTitleText, theme::kAquaBottom) >= 3.0);
   // Teks judul (y 5..21 dari bar 26 px) berada di tengah gradasi, bukan di dasarnya:
-  // uji warna paling terang di zona itu (t = 5/26 ~ 0,2).
-  const Rgb lightestUnderText{
+  // uji warna paling terang di zona itu (t = 5/26 ~ 0,2), lalu komposit kilau
+  // kTitleShine yang menutup baris teks. Ini meniru lapisan gloss sebenarnya.
+  const Rgb baseUnderText{
       static_cast<std::uint8_t>(theme::kAquaTop.r + (theme::kAquaBottom.r - theme::kAquaTop.r) * 0.2),
       static_cast<std::uint8_t>(theme::kAquaTop.g + (theme::kAquaBottom.g - theme::kAquaTop.g) * 0.2),
       static_cast<std::uint8_t>(theme::kAquaTop.b + (theme::kAquaBottom.b - theme::kAquaTop.b) * 0.2)};
+  const float gloss = static_cast<float>(theme::kTitleGlossAlpha) / 255.0f;
+  const auto over = [gloss](std::uint8_t base, std::uint8_t shine) {
+    return static_cast<std::uint8_t>(std::lround(
+        static_cast<float>(base) * (1.0f - gloss) + static_cast<float>(shine) * gloss));
+  };
+  const Rgb lightestUnderText{over(baseUnderText.r, theme::kTitleShine.r),
+                              over(baseUnderText.g, theme::kTitleShine.g),
+                              over(baseUnderText.b, theme::kTitleShine.b)};
   CHECK(contrast(theme::kTitleText, lightestUnderText) >= 3.0);
   CHECK(contrast(theme::kInk, theme::kSilver) >= 4.5);
   CHECK(contrast(theme::kInk, theme::kLeaf) >= 3.0);
@@ -72,22 +86,44 @@ void testEntitiesDistinct() {
 void testBackground() {
   RecordingCanvas c;
   theme::background(c, 960, 680);
-  CHECK_EQ(c.calls.size(), static_cast<std::size_t>(1));
-  const auto& g = c.calls[0];
-  CHECK(g.kind == RecordingCanvas::Kind::Gradient);
-  CHECK(g.x == 0 && g.y == 0 && g.w == 960 && g.h == 680);
-  CHECK(g.color == theme::kSkyTop && g.color2 == theme::kSkyBottom);
+  CHECK(c.calls.front().kind == RecordingCanvas::Kind::Gradient);
+  CHECK(c.calls.front().x == 0 && c.calls.front().y == 0 && c.calls.front().w == 960 &&
+        c.calls.front().h == 680);
+  CHECK(c.calls.front().color == theme::kSkyTop && c.calls.front().color2 == theme::kSkyBottom);
+
+  bool grass = false;
+  for (const auto& k : c.calls)
+    if (k.kind == RecordingCanvas::Kind::Gradient && k.color == theme::kGrassTop &&
+        k.color2 == theme::kGrassBottom && k.y > 0 && k.h > 0)
+      grass = true;
+  CHECK(grass);
+
+  int bubbles = 0;
+  for (const auto& k : c.calls)
+    if (k.kind == RecordingCanvas::Kind::CircleFill && k.color.a < 255) ++bubbles;
+  CHECK(bubbles >= 3);
+  CHECK(c.allInside(960, 680));
 }
 
 void testWindow() {
   RecordingCanvas c;
   theme::window(c, 100, 50, 300, 200, "Status");
+
+  bool panel = false;
+  for (const auto& k : c.calls)
+    if (k.kind == RecordingCanvas::Kind::RoundFill && k.color == theme::kGlass &&
+        k.x == 100 && k.y == 50 && k.w == 300 && k.h == 200)
+      panel = true;
+  CHECK(panel);
+
   bool bar = false;
   for (const auto& k : c.calls)
-    if (k.kind == RecordingCanvas::Kind::Gradient && k.x == 100 && k.y == 50 && k.w == 300 &&
-        k.h == theme::kTitleBarH && k.color == theme::kAquaTop && k.color2 == theme::kAquaBottom)
+    if (k.kind == RecordingCanvas::Kind::Gradient && k.y == 50 && k.h == theme::kTitleBarH &&
+        k.color == theme::kAquaTop && k.color2 == theme::kAquaBottom && k.x >= 100 &&
+        k.x + k.w <= 400)
       bar = true;
   CHECK(bar);
+
   CHECK(c.hasText("Status"));
   CHECK(c.hasText("[_][o][x]"));
   for (const auto& t : c.texts()) {
@@ -106,12 +142,18 @@ void testButton() {
   theme::button(idle, 10, 10, 140, 40, "Start", 20, false);
   theme::button(focused, 10, 10, 140, 40, "Start", 20, true);
   CHECK(idle.hasText("Start") && focused.hasText("Start"));
-  CHECK(idle.calls[0].kind == RecordingCanvas::Kind::Bevel);
-  CHECK(idle.calls[0].color == theme::kSilver);
-  CHECK(focused.calls[0].color == theme::kLeaf);
-  CHECK(idle.allInside(150, 50) && focused.allInside(150, 50));
+  CHECK(!idle.roundFills(theme::kSilver).empty());
+  CHECK(!focused.roundFills(theme::kLeaf).empty());
+  CHECK(idle.allInside(160, 60) && focused.allInside(160, 60));
   const auto t = idle.texts()[0];  // teks di tengah tombol
   CHECK_EQ(t.x + t.w / 2, 10 + 70);
+
+  bool gloss = false;
+  for (const auto& k : idle.calls)
+    if (k.kind == RecordingCanvas::Kind::Gradient && k.x >= 10 && k.y >= 10 &&
+        !(k.color == k.color2))
+      gloss = true;
+  CHECK(gloss);
 }
 
 void testHelpers() {

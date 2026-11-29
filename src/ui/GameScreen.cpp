@@ -89,7 +89,16 @@ void drawCellClipped(ICanvas& canvas, int x, int y, char glyph, ColorId color,
   if (left >= right || top >= bottom) return;
 
   if (glyph == '#' || (glyph == ' ' && color == ColorId::DarkGreen)) {
-    canvas.fillRect(left, top, right - left, bottom - top, colorOf(color));
+    const Rgb base = colorOf(color);
+    const int tileW = right - left;
+    const int tileH = bottom - top;
+    canvas.fillRect(left, top, tileW, tileH, base);
+    canvas.fillRect(left, top, tileW, std::min(3, tileH),
+                    theme::lighten(base, 0.35f));
+    canvas.fillRect(left, top, std::min(2, tileW), tileH,
+                    theme::lighten(base, 0.12f));
+    canvas.fillRect(left, bottom - std::min(2, tileH), tileW,
+                    std::min(2, tileH), theme::darken(base, 0.22f));
     return;
   }
   // Glyph tidak bisa dipotong: gambar hanya bila petaknya utuh di panel.
@@ -282,7 +291,7 @@ void GameScreen::drawMap(ICanvas& canvas) const {
   // Satu petak ekstra di tiap sisi menutup bagian yang terpotong kamera pecahan.
   const auto grid =
       buildViewportAt(context_.controller, origin, kViewW + 1, kViewH + 1);
-  theme::panel(canvas, kMapX, kMapY, kMapW, kMapH);  // lantai: kaca terang
+  theme::viewport(canvas, kMapX, kMapY, kMapW, kMapH);  // lantai: kaca terang
 
   for (int row = 0; row <= kViewH; ++row) {
     for (int col = 0; col <= kViewW; ++col) {
@@ -382,9 +391,25 @@ void GameScreen::drawHud(ICanvas& canvas) const {
               innerX, y, kTextSize, hpColor);
   y += kHudLine;
   const int gaugeW = std::max(0, std::min(innerW, static_cast<int>(ratio * innerW)));
-  canvas.fillRect(innerX, y, innerW, 14, theme::kSilver);  // jalur slider
-  if (gaugeW > 0) canvas.fillRect(innerX, y, gaugeW, 14, hpColor);
-  canvas.strokeRect(innerX, y, innerW, 14, theme::kSilverDark);
+  constexpr int kGaugeH = 14;
+  const float gaugeRadius = kGaugeH / 2.0f;
+  canvas.fillRoundRect(innerX, y, innerW, kGaugeH, gaugeRadius,
+                       theme::kSilver);  // jalur slider
+  if (gaugeW > 0) {
+    canvas.fillRoundRect(innerX, y, gaugeW, kGaugeH, gaugeRadius, hpColor);
+    const int glossW = std::max(0, gaugeW - 4);
+    if (glossW > 0) {
+      canvas.gradientRect(innerX + 2, y + 1, glossW, kGaugeH / 2,
+                          theme::lighten(hpColor, 0.55f), hpColor);
+    }
+    const int shineW = std::max(0, gaugeW - 6);
+    if (shineW > 0) {
+      canvas.fillRoundRect(innerX + 3, y + 1, shineW, 2, 1.0f,
+                           theme::kSpecular);
+    }
+  }
+  canvas.strokeRoundRect(innerX, y, innerW, kGaugeH, gaugeRadius,
+                         theme::kSilverDark);
   y += kHudLine;
 
   const std::vector<std::string> statuses = c.statusNames();
@@ -437,7 +462,10 @@ void GameScreen::drawLegend(ICanvas& canvas) const {
     // Simbol kecil (setengah petak) lalu nama.
     const LegendItem& item = items[i];
     if (item.glyph == '#' || (item.glyph == ' ' && item.color == ColorId::DarkGreen)) {
-      canvas.fillRect(x, y, 20, 20, colorOf(item.color));
+      const Rgb base = colorOf(item.color);
+      canvas.fillRect(x, y, 20, 20, base);
+      canvas.fillRect(x, y, 20, 3, theme::lighten(base, 0.35f));
+      canvas.fillRect(x, y, 2, 20, theme::lighten(base, 0.12f));
     } else {
       const std::string s(1, item.glyph);
       canvas.text(s, x + (20 - canvas.textWidth(s, kSmallSize)) / 2, y + 2, kSmallSize,

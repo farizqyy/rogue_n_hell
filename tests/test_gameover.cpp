@@ -230,13 +230,17 @@ void testThemedLook() {
   CHECK(canvas.calls.front().w == kW && canvas.calls.front().h == kH);
   CHECK(canvas.hasText("Run Results"));
   CHECK(canvas.hasText("Leaderboard"));
-  int bevels = 0, bars = 0;
+  int buttons = 0, bars = 0;
   for (const auto& c : canvas.calls) {
-    if (c.kind == RecordingCanvas::Kind::Bevel) ++bevels;
-    if (c.kind == RecordingCanvas::Kind::Gradient && c.h == theme::kTitleBarH) ++bars;
+    if (c.kind == RecordingCanvas::Kind::RoundFill &&
+        (c.color == theme::kSilver || c.color == theme::kLeaf))
+      ++buttons;
+    if (c.kind == RecordingCanvas::Kind::Gradient && c.h == theme::kTitleBarH &&
+        c.color == theme::kAquaTop && c.color2 == theme::kAquaBottom)
+      ++bars;
   }
-  CHECK_EQ(bevels, 2);  // Main Lagi + Menu
-  CHECK_EQ(bars, 2);    // dua jendela
+  CHECK_EQ(buttons, 2);  // Play Again + Menu
+  CHECK_EQ(bars, 2);     // dua jendela
   CHECK(canvas.hasText("GAME OVER"));
   CHECK(canvas.allInside(kW, kH));
 }

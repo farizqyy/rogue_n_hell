@@ -6,8 +6,10 @@
 namespace rogue {
 
 struct Rgb {
-  std::uint8_t r, g, b;
-  bool operator==(const Rgb& o) const { return r == o.r && g == o.g && b == o.b; }
+  std::uint8_t r, g, b, a = 255;
+  bool operator==(const Rgb& o) const {
+    return r == o.r && g == o.g && b == o.b && a == o.a;
+  }
 };
 
 // INTERFACE kanvas gambar 2D. Layar hanya tahu antarmuka ini, bukan raylib
@@ -17,6 +19,16 @@ class ICanvas {
   virtual ~ICanvas() = default;
   virtual void fillRect(int x, int y, int w, int h, Rgb color) = 0;
   virtual void strokeRect(int x, int y, int w, int h, Rgb color) = 0;
+  // Kotak bersudut tumpul; radius dalam piksel (dijepit ke setengah sisi).
+  virtual void fillRoundRect(int x, int y, int w, int h, float radius,
+                             Rgb color) = 0;
+  // Outline digambar di dalam kotak; tidak menambah 1 px keluar batas.
+  virtual void strokeRoundRect(int x, int y, int w, int h, float radius,
+                               Rgb color) = 0;
+  virtual void fillCircle(int cx, int cy, float radius, Rgb color) = 0;
+  virtual void strokeCircle(int cx, int cy, float radius, Rgb color) = 0;
+  // Garis lurus dengan ketebalan; dipakai untuk kilau dan bayangan tipis.
+  virtual void line(int x1, int y1, int x2, int y2, float thick, Rgb color) = 0;
   // Gradasi vertikal: baris atas berwarna `top`, baris bawah `bottom` (efek kilap).
   virtual void gradientRect(int x, int y, int w, int h, Rgb top, Rgb bottom) = 0;
   // Kotak timbul (bevel): isi `face`, tepi atas/kiri `light`, tepi bawah/kanan `dark`.

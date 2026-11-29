@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include <raylib.h>
+
 #include "ui/ICanvas.hpp"
 
 namespace rogue {
@@ -10,12 +12,28 @@ namespace rogue {
 // BeginDrawing() dan EndDrawing().
 class RaylibCanvas : public ICanvas {
  public:
+  RaylibCanvas();
+  ~RaylibCanvas() override;
+
   void fillRect(int x, int y, int w, int h, Rgb color) override;
   void strokeRect(int x, int y, int w, int h, Rgb color) override;
+  void fillRoundRect(int x, int y, int w, int h, float radius,
+                     Rgb color) override;
+  void strokeRoundRect(int x, int y, int w, int h, float radius,
+                       Rgb color) override;
+  void fillCircle(int cx, int cy, float radius, Rgb color) override;
+  void strokeCircle(int cx, int cy, float radius, Rgb color) override;
+  void line(int x1, int y1, int x2, int y2, float thick, Rgb color) override;
   void gradientRect(int x, int y, int w, int h, Rgb top, Rgb bottom) override;
   void bevelRect(int x, int y, int w, int h, Rgb face, Rgb light, Rgb dark) override;
   void text(const std::string& s, int x, int y, int size, Rgb color) override;
   int textWidth(const std::string& s, int size) const override;
+
+ private:
+  float spacingFor(int size) const;
+
+  Font font_{};        // font TTF; texture.id == 0 berarti gagal/tidak ada
+  bool fontLoaded_ = false;
 };
 
 }  // namespace rogue

@@ -34,7 +34,7 @@
 | Item dan status | Inventory 1–9, Hiccups, Overconfident, bonus skor |
 | Progresi | Turun lewat tangga `>`, skor per langkah/lantai/item, penalti saat tertembak |
 | Papan skor | 10 besar tersimpan di `scores.txt`, tampil di menu dan layar leaderboard |
-| GUI | 4 layar: Menu, Game, Game Over, Leaderboard, dengan tema Frutiger Eco/Y2K |
+| GUI | 4 layar: Menu, Game, Game Over, Leaderboard, dengan tema Frutiger Aero |
 
 ## Cara Bermain
 
@@ -50,11 +50,11 @@ Di menu: ketik langsung di kolom Nama/Seed, `Tab` atau panah atas/bawah untuk pi
 
 - Nama: 3–16 karakter, hanya huruf, angka, dan spasi.
 - Seed: angka maksimal 9 digit; kosongkan untuk acak.
-- Legenda peta: `@` pemain, `*` peluru, `o` Pet Rock, `C` peti, `>` tangga, blok abu-biru `██` tembok, latar hijau lumut zona aman.
+- Legenda peta: `@` pemain, `*` peluru, `o` Pet Rock, `C` peti, `>` tangga, blok abu-biru `██` tembok, latar hijau limau zona aman.
 - Inventory maksimal 9 item; bila penuh, peti tidak bisa dibuka.
 - Skor tersimpan di `scores.txt` pada direktori kerja.
 
-Tema tampilan: Frutiger Eco (aqua, hijau daun, langit mutiara, tanpa neon) dengan gaya Y2K seperti pemutar media retro. Warna ada di `src/ui/Palette.cpp`, widget di `src/ui/Theme.cpp`, dan ada tes yang menjaga kontras teks.
+Tema tampilan: Frutiger Aero (langit cyan, pita rumput limau, kaca kilap, dan gel aqua) dengan bubble transparan di margin. Warna entitas ada di `src/ui/Palette.cpp`, widget kaca/gel di `src/ui/Theme.cpp`, dan teks memakai font Lato di `assets/fonts/` (fallback ke font raylib bila tidak ditemukan). Tes menjaga kontras teks, batas chroma, dan tata letak semua layar.
 
 ## Build dan Jalankan
 
@@ -95,6 +95,8 @@ ctest --test-dir build -C Release --output-on-failure
 
 Tidak perlu paket tambahan; raylib memakai OpenGL bawaan Windows. raylib dibangun tanpa modul audio bawaannya agar tidak bentrok dengan miniaudio.
 
+Jalankan executable dari root repo agar `assets/fonts/Lato-Regular.ttf` ditemukan. Bila file tidak ada, canvas otomatis memakai font default raylib tanpa crash.
+
 ## Audit Keamanan
 
 ```bash
@@ -133,6 +135,7 @@ src/controller/  GameController, InputValidator, ScoreService, SecurityAudit
 src/ui/          layar, ICanvas, InputFrame, Palette, Theme, Viewport
 src/platform/    RaylibCanvas, RaylibInput, Display (satu-satunya kode raylib)
 src/audio/       MiniaudioPlayer (satu-satunya kode miniaudio)
+assets/fonts/    font Lato Regular (OFL) untuk teks GUI
 src/main.cpp     perakitan objek dan registry layar
 tests/           satu executable per test_*.cpp + RecordingCanvas
 music/           folder lagu BGM

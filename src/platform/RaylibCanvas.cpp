@@ -1,12 +1,55 @@
 #include "platform/RaylibCanvas.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 #include <raylib.h>
 
 namespace rogue {
 
 namespace {
-Color toColor(Rgb c) { return Color{c.r, c.g, c.b, 255}; }
+Color toColor(Rgb c) { return Color{c.r, c.g, c.b, c.a}; }
+
+// Raylib memakai roundness relatif 0..1, bukan radius piksel.
+float roundnessFor(int w, int h, float radius) {
+  const float minDim = static_cast<float>(std::min(w, h));
+  if (minDim <= 0.0f) return 0.0f;
+  return std::clamp(2.0f * std::max(0.0f, radius) / minDim, 0.0f, 1.0f);
+}
+
+constexpr int kFontRasterSize = 64;
+
+// Cari font dari beberapa kemungkinan direktori kerja (repo root atau build/).
+Font loadBundledFont() {
+  if (!IsWindowReady()) return Font{};
+  const char* candidates[] = {"assets/fonts/Lato-Regular.ttf",
+                              "../assets/fonts/Lato-Regular.ttf",
+                              "../../assets/fonts/Lato-Regular.ttf"};
+  for (const char* path : candidates) {
+    if (!FileExists(path)) continue;
+    Font font = LoadFontEx(path, kFontRasterSize, nullptr, 0);
+    if (font.texture.id != 0) {
+      GenTextureMipmaps(&font.texture);
+      SetTextureFilter(font.texture, TEXTURE_FILTER_TRILINEAR);
+      return font;
+    }
+  }
+  return Font{};
+}
 }  // namespace
+
+RaylibCanvas::RaylibCanvas() : font_(loadBundledFont()) {
+  fontLoaded_ = IsWindowReady() && font_.texture.id != 0;
+}
+
+RaylibCanvas::~RaylibCanvas() {
+  // Saat jendela sudah ditutup (mis. akhir test_platform), jangan sentuh GPU.
+  if (fontLoaded_ && IsWindowReady()) UnloadFont(font_);
+}
+
+float RaylibCanvas::spacingFor(int size) const {
+  return static_cast<float>(size) * 0.02f;
+}
 
 void RaylibCanvas::fillRect(int x, int y, int w, int h, Rgb color) {
   DrawRectangle(x, y, w, h, toColor(color));
@@ -14,6 +57,40 @@ void RaylibCanvas::fillRect(int x, int y, int w, int h, Rgb color) {
 
 void RaylibCanvas::strokeRect(int x, int y, int w, int h, Rgb color) {
   DrawRectangleLines(x, y, w, h, toColor(color));
+}
+
+void RaylibCanvas::fillRoundRect(int x, int y, int w, int h, float radius,
+                                 Rgb color) {
+  if (w <= 0 || h <= 0) return;
+  const Rectangle rect{static_cast<float>(x), static_cast<float>(y),
+                       static_cast<float>(w), static_cast<float>(h)};
+  DrawRectangleRounded(rect, roundnessFor(w, h, radius), 12, toColor(color));
+}
+
+void RaylibCanvas::strokeRoundRect(int x, int y, int w, int h, float radius,
+                                   Rgb color) {
+  if (w <= 2 || h <= 2) return;
+  // DrawRectangleRoundedLinesEx menggambar outline 1 px di luar rect, jadi
+  // inset 1 px agar hasilnya tetap di dalam kotak yang diminta.
+  const Rectangle rect{static_cast<float>(x + 1), static_cast<float>(y + 1),
+                       static_cast<float>(w - 2), static_cast<float>(h - 2)};
+  DrawRectangleRoundedLinesEx(rect, roundnessFor(w - 2, h - 2, radius), 12,
+                              1.0f, toColor(color));
+}
+
+void RaylibCanvas::fillCircle(int cx, int cy, float radius, Rgb color) {
+  DrawCircle(cx, cy, radius, toColor(color));
+}
+
+void RaylibCanvas::strokeCircle(int cx, int cy, float radius, Rgb color) {
+  DrawCircleLines(cx, cy, radius, toColor(color));
+}
+
+void RaylibCanvas::line(int x1, int y1, int x2, int y2, float thick,
+                        Rgb color) {
+  DrawLineEx(Vector2{static_cast<float>(x1), static_cast<float>(y1)},
+             Vector2{static_cast<float>(x2), static_cast<float>(y2)},
+             std::max(1.0f, thick), toColor(color));
 }
 
 void RaylibCanvas::gradientRect(int x, int y, int w, int h, Rgb top, Rgb bottom) {
@@ -29,10 +106,22 @@ void RaylibCanvas::bevelRect(int x, int y, int w, int h, Rgb face, Rgb light, Rg
 }
 
 void RaylibCanvas::text(const std::string& s, int x, int y, int size, Rgb color) {
+  if (fontLoaded_) {
+    DrawTextEx(font_, s.c_str(),
+               Vector2{static_cast<float>(x), static_cast<float>(y)},
+               static_cast<float>(size), spacingFor(size), toColor(color));
+    return;
+  }
   DrawText(s.c_str(), x, y, size, toColor(color));
 }
 
 int RaylibCanvas::textWidth(const std::string& s, int size) const {
+  if (fontLoaded_) {
+    return static_cast<int>(std::lround(
+        MeasureTextEx(font_, s.c_str(), static_cast<float>(size),
+                      spacingFor(size))
+            .x));
+  }
   return MeasureText(s.c_str(), size);
 }
 

@@ -100,7 +100,8 @@ bool centerOf(const RecordingCanvas& canvas, const std::string& label, int& cx, 
 }
 bool hasRedStroke(const RecordingCanvas& canvas) {
   for (const auto& c : canvas.calls) {
-    if (c.kind == RecordingCanvas::Kind::Stroke &&
+    if ((c.kind == RecordingCanvas::Kind::Stroke ||
+         c.kind == RecordingCanvas::Kind::RoundStroke) &&
         c.color == colorOf(ColorId::Red)) {
       return true;
     }
@@ -274,14 +275,7 @@ void testMusicStatus() {
   CHECK(!render(empty).hasText("Music:"));
 }
 
-int count(const RecordingCanvas& c, RecordingCanvas::Kind k) {
-  int n = 0;
-  for (const auto& call : c.calls)
-    if (call.kind == k) ++n;
-  return n;
-}
-
-// Tema Frutiger Eco/Y2K: latar langit penuh, jendela dengan title bar, tombol perak.
+// Tema Frutiger Aero: latar langit, jendela kaca, field inset, dan tombol gel.
 void testThemedLook() {
   Fixture fx;
   MenuScreen menu(fx.context);
@@ -290,12 +284,33 @@ void testThemedLook() {
   CHECK(canvas.calls.front().w == kW && canvas.calls.front().h == kH);
   CHECK(canvas.hasText("[_][o][x]"));
   CHECK(canvas.hasText("Rogue n Hell"));
-  CHECK_EQ(count(canvas, RecordingCanvas::Kind::Bevel), 4);  // difficulty + 3 tombol
+  int faces = 0;
+  for (const auto& c : canvas.calls)
+    if (c.kind == RecordingCanvas::Kind::RoundFill &&
+        (c.color == theme::kSilver || c.color == theme::kLeaf))
+      ++faces;
+  CHECK_EQ(faces, 4);  // 1 chip difficulty + 3 tombol
   CHECK(canvas.allInside(kW, kH));
   RecordingCanvas wide;
   wide.charWidth = 16;
   menu.draw(wide);
   CHECK(wide.allInside(kW, kH));
+}
+
+void testFieldsAreGlass() {
+  Fixture fx;
+  MenuScreen menu(fx.context);
+  const RecordingCanvas canvas = render(menu);
+  bool field = false;
+  for (const auto& r : canvas.roundFills(theme::kGlass))
+    if (r.x == 230 && r.y == 190 && r.w == 230 && r.h == 36) field = true;
+  CHECK(field);
+
+  bool focusRing = false;
+  for (const auto& r : canvas.roundStrokes(theme::kAquaBottom))
+    if (r.x == 230 && r.y == 190 && r.w == 230 && r.h == 36) focusRing = true;
+  CHECK(focusRing);
+  CHECK(canvas.allInside(kW, kH));
 }
 
 }  // namespace
@@ -314,5 +329,6 @@ int main() {
   testCompactLeaderboard();
   testMusicStatus();
   testThemedLook();
+  testFieldsAreGlass();
   return check_summary();
 }

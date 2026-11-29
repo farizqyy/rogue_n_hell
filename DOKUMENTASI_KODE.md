@@ -63,6 +63,7 @@ src/
   platform/      implementasi raylib: RaylibCanvas, RaylibInput, Display
   audio/         MiniaudioPlayer
   main.cpp       perakitan seluruh objek
+assets/fonts/    Lato Regular (OFL) untuk teks GUI
 tests/           satu executable per file test_*.cpp + RecordingCanvas
 docs/            spesifikasi/rencana historis
 DOKUMENTASI_KODE.md  dokumentasi arsitektur, pola, dan rubrik (root)
@@ -524,26 +525,28 @@ Catatan kejujuran untuk pemeriksaan:
 ### 10.1 Interface Utama
 
 - `IScreen` — `update(InputFrame)`, `draw(ICanvas)`, `onEscape()`.
-- `ICanvas` — `fillRect`, `strokeRect`, `gradientRect`, `bevelRect`, `text`, `textWidth`.
+- `ICanvas` — `fillRect`, `strokeRect`, `fillRoundRect`, `strokeRoundRect`, `fillCircle`, `strokeCircle`, `line`, `gradientRect`, `bevelRect`, `text`, `textWidth`. `Rgb` membawa alpha (default 255) untuk kaca, bayangan, dan bubble.
 - `InputFrame` — tombol yang ditekan, karakter yang diketik, klik mouse, `dt`, dan vektor gerak.
 
 ### 10.2 Implementasi
 
 | Komponen | Peran |
 |---|---|
-| `RaylibCanvas` | Menggambar ke jendela raylib. |
+| `RaylibCanvas` | Menggambar ke jendela raylib; memuat font Lato dari `assets/fonts/` (fallback ke font default) dan mengecek alpha. |
 | `RaylibInput` | Membaca keyboard/mouse raylib menjadi `InputFrame`. |
-| `RecordingCanvas` | Canvas palsu di `tests/` untuk menguji layar tanpa jendela. |
-| `Theme` | Widget bersama: background, panel, window, button, `fit()`. |
-| `Palette` | Menerjemahkan `ColorId` menjadi `Rgb`. |
+| `RecordingCanvas` | Canvas palsu di `tests/` untuk menguji layar tanpa jendela; mencatat rect, rounded rect, circle, line, gradient, bevel, dan teks. |
+| `Theme` | Widget bersama bertema Frutiger Aero: langit + rumput + bubble, panel kaca, title bar aqua, tombol gel, `lighten`/`darken`/`gloss`, `fit()`. |
+| `Palette` | Menerjemahkan `ColorId` menjadi `Rgb` (biru laut, limau, tinta samudra). |
 | `Viewport` | Menyusun grid `Cell` dari dungeon dan kamera pecahan. |
+
+Lapisan Aero disusun dari bawah ke atas: gradasi langit penuh, pita rumput dan bubble transparan, panel kaca dengan kilau/spekular, lalu kontrol gel (title bar, tombol, field, gauge). Karena `ICanvas` tidak punya blur, bayangan lembut dan transparansi dibuat dari beberapa rect/rounded-rect ber-alpha. Font Lato dimuat dengan `LoadFontEx` + mipmap; bila aset hilang, `RaylibCanvas` kembali ke `DrawText` bawaan raylib.
 
 ### 10.3 Layar
 
 | Layar | Isi |
 |---|---|
 | `MenuScreen` | Nama, seed, difficulty, tombol Start/Leaderboard/Quit, leaderboard 5 besar. |
-| `GameScreen` | Peta, peluru, Pet Rock, pemain, HUD, log, legenda, footer bantuan; efek hit berupa camera shake, border merah, dan angka damage melayang yang besarnya mengikuti damage. |
+| `GameScreen` | Peta, peluru, Pet Rock, pemain, HUD, log, legenda, footer bantuan; tile dinding/zona aman berkilau, gauge HP berbentuk gel, efek hit berupa camera shake, border merah, dan angka damage melayang yang besarnya mengikuti damage. |
 | `GameOverScreen` | Ringkasan run, achievement, statistik, leaderboard, tombol Play Again/Menu. |
 | `LeaderboardScreen` | 10 besar dengan rank, nama, skor, gelar, dan tombol Back. |
 

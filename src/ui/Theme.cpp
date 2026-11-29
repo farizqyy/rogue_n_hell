@@ -1,24 +1,42 @@
 #include "ui/Theme.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
 namespace rogue {
 namespace theme {
 
-const Rgb kSkyTop{220, 239, 243};
-const Rgb kSkyBottom{185, 221, 230};
-const Rgb kAquaTop{80, 158, 168};
-const Rgb kAquaBottom{58, 133, 144};
-const Rgb kTitleText{244, 251, 250};
-const Rgb kGlass{234, 246, 244};
-const Rgb kEdge{143, 163, 170};
-const Rgb kSilver{201, 214, 218};
-const Rgb kSilverLight{244, 251, 250};
-const Rgb kSilverDark{111, 135, 144};
-const Rgb kLeaf{111, 168, 106};
-const Rgb kInk{36, 66, 74};
+const Rgb kSkyTop{110, 193, 234};        // #6EC1EA
+const Rgb kSkyBottom{233, 250, 255};     // #E9FAFF
+const Rgb kGrassTop{207, 246, 166};      // #CFF6A6
+const Rgb kGrassBottom{143, 224, 106};   // #8FE06A
+const Rgb kAquaTop{37, 120, 165};        // #2578A5
+const Rgb kAquaBottom{13, 79, 112};      // #0D4F70
+const Rgb kTitleShine{150, 215, 240};    // #96D7F0
+const Rgb kTitleText{247, 253, 255};     // #F7FDFF
+const Rgb kAquaDeep{7, 55, 80};          // #073750
+const Rgb kGlass{234, 248, 255};         // #EAF8FF
+const Rgb kGlassShine{255, 255, 255};    // #FFFFFF
+const Rgb kGlassBottom{205, 234, 245};   // #CDEAF5
+const Rgb kEdge{127, 168, 188};          // #7FA8BC
+const Rgb kSilver{214, 231, 239};        // #D6E7EF
+const Rgb kSilverLight{255, 255, 255};   // #FFFFFF
+const Rgb kSilverDark{124, 157, 175};    // #7C9DAF
+const Rgb kLeaf{123, 214, 90};           // #7BD65A
+const Rgb kInk{15, 59, 87};              // #0F3B57
+const Rgb kShadow{10, 60, 90, 45};
+const Rgb kSpecular{255, 255, 255, 210};
 
 namespace {
 constexpr int kCaptionSize = 16;
 constexpr int kTitleSize = 16;
+const Rgb kGlossClear{255, 255, 255, 0};
+const Rgb kTextShadow{0, 40, 60, 120};
+const Rgb kInnerShadow{23, 96, 130, 45};
+const Rgb kBubbleFill{255, 255, 255, 38};
+const Rgb kBubbleEdge{255, 255, 255, 120};
+const Rgb kBubbleShine{255, 255, 255, 170};
 }  // namespace
 
 bool inRect(int px, int py, int x, int y, int w, int h) {
@@ -31,32 +49,147 @@ std::string fit(const ICanvas& canvas, std::string s, int size, int maxWidth) {
   return s + "...";
 }
 
+Rgb lighten(Rgb color, float amount) {
+  const float t = std::clamp(amount, 0.0f, 1.0f);
+  const auto up = [t](std::uint8_t v) {
+    return static_cast<std::uint8_t>(
+        std::lround(static_cast<float>(v) + (255.0f - static_cast<float>(v)) * t));
+  };
+  return Rgb{up(color.r), up(color.g), up(color.b), color.a};
+}
+
+Rgb darken(Rgb color, float amount) {
+  const float t = std::clamp(amount, 0.0f, 1.0f);
+  const auto down = [t](std::uint8_t v) {
+    return static_cast<std::uint8_t>(std::lround(static_cast<float>(v) * (1.0f - t)));
+  };
+  return Rgb{down(color.r), down(color.g), down(color.b), color.a};
+}
+
 void background(ICanvas& canvas, int w, int h) {
   canvas.gradientRect(0, 0, w, h, kSkyTop, kSkyBottom);
+
+  const int band = std::min(96, std::max(0, h / 4));
+  if (band > 0) {
+    canvas.gradientRect(0, h - band, w, band, kGrassTop, kGrassBottom);
+  }
+
+  // Bubble kaca di margin; digambar setelah langit/rumput, sebelum panel.
+  struct Bubble {
+    int x;
+    int y;
+    int r;
+  };
+  const Bubble bubbles[] = {
+      {48, 108, 26},
+      {w - 48, 78, 18},
+      {70, h - 80, 14},
+      {w - 54, h - 60, 22},
+      {w / 2, 28, 10},
+  };
+  for (const Bubble& b : bubbles) {
+    if (b.x - b.r < 0 || b.y - b.r < 0 || b.x + b.r > w || b.y + b.r > h) continue;
+    canvas.fillCircle(b.x, b.y, static_cast<float>(b.r), kBubbleFill);
+    canvas.strokeCircle(b.x, b.y, static_cast<float>(b.r), kBubbleEdge);
+    const int shineR = std::max(2, b.r / 4);
+    canvas.fillCircle(b.x - b.r / 3, b.y - b.r / 3,
+                      static_cast<float>(shineR), kBubbleShine);
+  }
 }
 
 void panel(ICanvas& canvas, int x, int y, int w, int h) {
+  const float radius = static_cast<float>(kPanelRadius);
+  canvas.fillRoundRect(x, y, w, h, radius, kGlass);
+
+  const int inset = kPanelRadius;
+  const int innerW = w - 2 * inset;
+  const int glossH = std::min(26, std::max(0, h / 3));
+  if (innerW > 0 && glossH > 0) {
+    canvas.gradientRect(x + inset, y + 1, innerW, glossH, kSpecular, kGlossClear);
+    canvas.fillRoundRect(x + inset, y + 1, innerW, 2, 1.0f, kSpecular);
+  }
+  if (innerW > 0) {
+    canvas.line(x + inset, y + h - 2, x + w - inset, y + h - 2, 1.0f,
+                kInnerShadow);
+  }
+  canvas.strokeRoundRect(x, y, w, h, radius, kEdge);
+}
+
+void viewport(ICanvas& canvas, int x, int y, int w, int h) {
   canvas.fillRect(x, y, w, h, kGlass);
+  const int glossH = std::min(24, std::max(0, h / 4));
+  if (w > 2 && glossH > 0) {
+    canvas.gradientRect(x + 1, y + 1, w - 2, glossH, kSpecular, kGlossClear);
+  }
+  canvas.fillRect(x, y, w, 1, kSpecular);
+  canvas.fillRect(x, y, 1, h, kSpecular);
   canvas.strokeRect(x, y, w, h, kEdge);
 }
 
 void window(ICanvas& canvas, int x, int y, int w, int h, const std::string& title) {
   panel(canvas, x, y, w, h);
-  canvas.gradientRect(x, y, w, kTitleBarH, kAquaTop, kAquaBottom);
-  canvas.strokeRect(x, y, w, kTitleBarH, kAquaBottom);
+
+  const int r = kPanelRadius;
+  const float radius = static_cast<float>(r);
+  canvas.fillRoundRect(x, y, w, kTitleBarH, radius, kAquaTop);
+
+  const int innerX = x + r;
+  const int innerW = w - 2 * r;
+  if (innerW > 0) {
+    canvas.gradientRect(innerX, y, innerW, kTitleBarH, kAquaTop, kAquaBottom);
+    canvas.gradientRect(innerX, y + 1, innerW, kTitleBarH / 2,
+                        Rgb{kTitleShine.r, kTitleShine.g, kTitleShine.b,
+                            static_cast<std::uint8_t>(kTitleGlossAlpha)},
+                        kGlossClear);
+    canvas.fillRoundRect(innerX, y + 1, innerW, 2, 1.0f, kSpecular);
+    canvas.line(innerX, y + kTitleBarH - 1, innerX + innerW,
+                y + kTitleBarH - 1, 1.0f, kAquaDeep);
+  }
+  canvas.strokeRoundRect(x, y, w, kTitleBarH, radius, kAquaDeep);
 
   const std::string caption = "[_][o][x]";
   const int capW = canvas.textWidth(caption, kCaptionSize);
   const int textY = y + (kTitleBarH - kTitleSize) / 2;
   const bool captionFits = capW + 24 < w;
-  if (captionFits) canvas.text(caption, x + w - capW - 8, textY, kCaptionSize, kTitleText);
+  if (captionFits) {
+    const int capX = x + w - capW - 8;
+    canvas.text(caption, capX + 1, textY + 1, kCaptionSize, kTextShadow);
+    canvas.text(caption, capX, textY, kCaptionSize, kTitleText);
+  }
   const int titleMax = w - 16 - (captionFits ? capW + 8 : 0);
-  canvas.text(fit(canvas, title, kTitleSize, titleMax), x + 8, textY, kTitleSize, kTitleText);
+  const std::string shown = fit(canvas, title, kTitleSize, titleMax);
+  canvas.text(shown, x + 9, textY + 1, kTitleSize, kTextShadow);
+  canvas.text(shown, x + 8, textY, kTitleSize, kTitleText);
 }
 
-void button(ICanvas& canvas, int x, int y, int w, int h, const std::string& label, int size,
-            bool focused, bool enabled) {
-  canvas.bevelRect(x, y, w, h, (focused && enabled) ? kLeaf : kSilver, kSilverLight, kSilverDark);
+void gloss(ICanvas& canvas, int x, int y, int w, int h, Rgb face) {
+  if (w <= 8 || h <= 4) return;
+  const int topH = std::max(1, (h - 2) / 2);
+  canvas.gradientRect(x + 2, y + 1, w - 4, topH, lighten(face, 0.55f), face);
+
+  const int bottomY = y + 1 + topH;
+  const int bottomH = h - 2 - topH;
+  if (bottomH > 0) {
+    canvas.gradientRect(x + 2, bottomY, w - 4, bottomH, darken(face, 0.18f),
+                        lighten(face, 0.28f));
+  }
+  canvas.fillRoundRect(x + 4, y + 1, w - 8, 2, 1.0f, kSpecular);
+}
+
+void button(ICanvas& canvas, int x, int y, int w, int h, const std::string& label,
+            int size, bool focused, bool enabled) {
+  const Rgb face = (focused && enabled) ? kLeaf : kSilver;
+  const float radius = static_cast<float>(h) / 2.0f;
+
+  if (focused && enabled) {
+    canvas.fillRoundRect(x - 2, y - 2, w + 4, h + 4, radius + 2.0f,
+                         Rgb{123, 214, 90, 60});
+  }
+  canvas.fillRoundRect(x + 2, y + 3, w, h, radius, kShadow);
+  canvas.fillRoundRect(x, y, w, h, radius, face);
+  if (enabled) gloss(canvas, x, y, w, h, face);
+  canvas.strokeRoundRect(x, y, w, h, radius, enabled ? kSilverDark : kEdge);
+
   const std::string shown = fit(canvas, label, size, w - 8);
   const int tw = canvas.textWidth(shown, size);
   canvas.text(shown, x + (w - tw) / 2, y + (h - size) / 2, size,

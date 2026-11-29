@@ -208,13 +208,23 @@ void MenuScreen::draw(ICanvas& canvas) const {
 
   auto field = [&](const char* label, int y, const std::string& value, bool focused) {
     canvas.text(label, kLabelX, y + 8, kTextSize, ink);
-    canvas.fillRect(kFieldX, y, kFieldW, kFieldH, theme::kSilverLight);
-    canvas.strokeRect(kFieldX, y, kFieldW, kFieldH, focused ? accent : theme::kEdge);
+    constexpr float kFieldRadius = 6.0f;
+    canvas.fillRoundRect(kFieldX, y, kFieldW, kFieldH, kFieldRadius, theme::kGlass);
+    canvas.gradientRect(kFieldX + 2, y + 1, kFieldW - 4, kFieldH / 3,
+                        theme::kSpecular, theme::kGlass);
+    canvas.line(kFieldX + 3, y + kFieldH - 2, kFieldX + kFieldW - 4,
+                y + kFieldH - 2, 1.0f, theme::kGlassBottom);
+    canvas.strokeRoundRect(kFieldX, y, kFieldW, kFieldH, kFieldRadius,
+                           focused ? accent : theme::kEdge);
+    if (focused) {
+      canvas.strokeRoundRect(kFieldX - 1, y - 1, kFieldW + 2, kFieldH + 2,
+                             kFieldRadius + 1.0f, theme::kAquaTop);
+    }
     const std::string shown = theme::fit(canvas, value, kTextSize, kFieldW - 24);
     canvas.text(shown, kFieldX + 10, y + 8, kTextSize, ink);
     if (focused) {
       const int caretX = kFieldX + 12 + canvas.textWidth(shown, kTextSize);
-      canvas.fillRect(caretX, y + 7, 2, kFieldH - 14, accent);
+      canvas.fillRoundRect(caretX, y + 7, 2, kFieldH - 14, 1.0f, accent);
     }
   };
   field("Name", kNameY, name_, focus_ == Focus::Name);
@@ -229,9 +239,12 @@ void MenuScreen::draw(ICanvas& canvas) const {
     const int w = kLevelOptionW - kLevelOptionGap;
     const bool selected = i == difficulty_;
     if (selected) {
-      canvas.bevelRect(x, kLevelY, w, kFieldH,
-                       focus_ == Focus::Difficulty ? theme::kLeaf : theme::kSilver,
-                       theme::kSilverLight, theme::kSilverDark);
+      const Rgb face = focus_ == Focus::Difficulty ? theme::kLeaf : theme::kSilver;
+      const float chipRadius = kFieldH / 2.0f;
+      canvas.fillRoundRect(x, kLevelY, w, kFieldH, chipRadius, face);
+      theme::gloss(canvas, x, kLevelY, w, kFieldH, face);
+      canvas.strokeRoundRect(x, kLevelY, w, kFieldH, chipRadius,
+                             theme::kSilverDark);
     }
     canvas.text(kDifficultyNames[i], x + 10, kLevelY + 8, kTextSize,
                 selected ? ink : dim);
@@ -245,7 +258,8 @@ void MenuScreen::draw(ICanvas& canvas) const {
   }
 
   if (!valid) {
-    canvas.strokeRect(kButtonX - 2, kStartY - 2, kButtonW + 4, kButtonH + 4, red);
+    canvas.strokeRoundRect(kButtonX - 2, kStartY - 2, kButtonW + 4,
+                           kButtonH + 4, (kButtonH + 4) / 2.0f, red);
   }
   theme::button(canvas, kButtonX, kStartY, kButtonW, kButtonH, "Start",
                 kTextSize, focus_ == Focus::Start && valid, valid);

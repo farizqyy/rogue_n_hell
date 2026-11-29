@@ -1,4 +1,5 @@
 // Tes dasar UI grafis: Palette, InputFrame, dan RecordingCanvas.
+#include <filesystem>
 #include <string>
 
 #include "RecordingCanvas.hpp"
@@ -12,14 +13,14 @@ using namespace rogue;
 namespace {
 
 void testPalette() {
-  CHECK(colorOf(ColorId::Default) == (Rgb{36, 66, 74}));   // tinta teal-slate
-  CHECK(colorOf(ColorId::Dim) == (Rgb{110, 138, 146}));    // dinding + teks redup
-  CHECK(colorOf(ColorId::Yellow) == (Rgb{156, 122, 28}));
-  CHECK(colorOf(ColorId::Cyan) == (Rgb{58, 124, 165}));    // pemain: biru laut
-  CHECK(colorOf(ColorId::Red) == (Rgb{181, 71, 58}));      // peluru: terakota
-  CHECK(colorOf(ColorId::Brown) == (Rgb{154, 107, 63}));
-  CHECK(colorOf(ColorId::LightGreen) == (Rgb{78, 143, 74}));
-  CHECK(colorOf(ColorId::DarkGreen) == (Rgb{168, 203, 160}));  // zona aman: lumut muda
+  CHECK(colorOf(ColorId::Default) == (Rgb{15, 59, 87}));    // tinta samudra
+  CHECK(colorOf(ColorId::Dim) == (Rgb{107, 135, 151}));     // dinding + teks redup
+  CHECK(colorOf(ColorId::Yellow) == (Rgb{160, 124, 24}));   // emas tangga
+  CHECK(colorOf(ColorId::Cyan) == (Rgb{45, 138, 184}));     // pemain: biru laut
+  CHECK(colorOf(ColorId::Red) == (Rgb{194, 84, 74}));       // peluru: terakota
+  CHECK(colorOf(ColorId::Brown) == (Rgb{150, 107, 74}));    // Pet Rock
+  CHECK(colorOf(ColorId::LightGreen) == (Rgb{72, 150, 56}));  // peti: hijau daun
+  CHECK(colorOf(ColorId::DarkGreen) == (Rgb{155, 223, 123}));  // zona aman: limau
   CHECK(!(colorOf(ColorId::Red) == colorOf(ColorId::Cyan)));
   CHECK(!(colorOf(ColorId::Red) == colorOf(ColorId::DarkGreen)));
 }
@@ -47,6 +48,51 @@ void testBulletSpriteKeepsWallBackground() {
   CHECK_EQ(red.size(), static_cast<std::size_t>(1));
   CHECK(red[0].x > 100 && red[0].x + red[0].w < 132);
   CHECK(red[0].y > 100 && red[0].y + red[0].h < 132);
+}
+
+void testFontAsset() {
+  const char* candidates[] = {"assets/fonts/Lato-Regular.ttf",
+                              "../assets/fonts/Lato-Regular.ttf",
+                              "../../assets/fonts/Lato-Regular.ttf"};
+  bool found = false;
+  for (const char* path : candidates) {
+    if (std::filesystem::exists(path)) found = true;
+  }
+  CHECK(found);
+}
+
+void testAeroPrimitives() {
+  CHECK(Rgb{1, 2, 3}.a == 255);
+  CHECK(Rgb{1, 2, 3, 128}.a == 128);
+
+  RecordingCanvas canvas;
+  const Rgb translucent{255, 255, 255, 96};
+  canvas.fillRoundRect(10, 10, 80, 40, 8.0f, translucent);
+  canvas.strokeRoundRect(10, 10, 80, 40, 8.0f, translucent);
+  canvas.fillCircle(50, 50, 10.0f, translucent);
+  canvas.strokeCircle(50, 50, 12.0f, translucent);
+  canvas.line(20, 20, 80, 40, 2.0f, translucent);
+
+  CHECK_EQ(canvas.roundFills(translucent).size(), static_cast<std::size_t>(1));
+  CHECK_EQ(canvas.roundStrokes(translucent).size(), static_cast<std::size_t>(1));
+  CHECK_EQ(canvas.circles(translucent).size(), static_cast<std::size_t>(1));
+  CHECK(canvas.allInside(100, 100));
+
+  const auto rounds = canvas.roundFills(translucent);
+  CHECK(rounds[0].radius == 8.0f);
+
+  bool line = false;
+  for (const auto& c : canvas.calls) {
+    if (c.kind != RecordingCanvas::Kind::Line) continue;
+    line = true;
+    CHECK(c.x == 19 && c.y == 19 && c.w == 62 && c.h == 22);
+  }
+  CHECK(line);
+
+  // Kontrak: outline rounded digambar di dalam kotak yang diminta.
+  RecordingCanvas edge;
+  edge.strokeRoundRect(0, 0, 20, 20, 6.0f, translucent);
+  CHECK(edge.allInside(20, 20));
 }
 
 void testRecordingCanvas() {
@@ -83,6 +129,8 @@ int main() {
   testPalette();
   testInputFrame();
   testBulletSpriteKeepsWallBackground();
+  testFontAsset();
+  testAeroPrimitives();
   testRecordingCanvas();
   return check_summary();
 }
