@@ -1,5 +1,6 @@
 // Menguji GameScreen lewat canvas pencatat (tanpa jendela dan tanpa display).
 #include <cmath>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -51,6 +52,7 @@ struct Fixture {
   AppContext context{controller, board, scores, screens, stats, achievements,
                      "", Difficulty::Normal, {}, ""};
   int gameOverScreens = 0;
+  ScreenId lastScreenRequested = ScreenId::Menu;
 
   Fixture() {
     controller.startRun("Tester", "7", Difficulty::Mudah);
@@ -59,6 +61,7 @@ struct Fixture {
       void draw(ICanvas&) const override {}
     };
     screens.setFactory([this](ScreenId id) -> std::unique_ptr<IScreen> {
+      lastScreenRequested = id;
       if (id == ScreenId::GameOver) ++gameOverScreens;
       return std::make_unique<Dummy>();
     });
@@ -343,6 +346,61 @@ void testWorstCaseLayoutFits() {
   CHECK(canvas.allInside(kW, kH));
 }
 
+// (i) Kena peluru: border merah di tepi jendela + angka damage merah.
+void testHitShowsRedBorderAndDamagePopup() {
+  Fixture fx;
+  GameScreen screen(fx.context);
+  fx.controller.spawnBullet(fx.controller.playerBody(), Vec2{});
+  screen.update(held(0, 0, 0.016f));
+  CHECK(fx.controller.lastDamage() >= GameController::kBulletDamageMin);
+  CHECK(fx.controller.lastDamage() <= GameController::kBulletDamageMax);
+
+  const RecordingCanvas canvas = render(screen);
+  bool popup = false;
+  for (const auto& t : canvas.texts()) {
+    if (!(t.color == colorOf(ColorId::Red)) || t.text.size() < 2) continue;
+    if (t.text[0] == '-' && t.h == 22) popup = true;
+  }
+  CHECK(popup);
+
+  bool border = false;
+  for (const auto& r : canvas.rects(colorOf(ColorId::Red))) {
+    if (r.x == 0 && r.y == 0 && r.w == kW) border = true;
+  }
+  CHECK(border);
+}
+
+// (j) Heal tidak boleh memicu efek hit.
+void testHealDoesNotTriggerHitEffects() {
+  Fixture fx;
+  fx.me().takeDamage(500'000);
+  GameScreen screen(fx.context);
+  screen.update(held(0, 0, 0.016f));  // tetapkan HP pembanding
+  fx.me().heal(400'000);
+  screen.update(held(0, 0, 0.016f));
+
+  const RecordingCanvas canvas = render(screen);
+  for (const auto& r : canvas.rects(colorOf(ColorId::Red))) {
+    CHECK(!(r.x == 0 && r.y == 0 && r.w == kW));
+  }
+}
+
+// (k) Esc: skor tersimpan lalu kembali ke menu.
+void testEscapeRecordsScoreAndReturnsToMenu() {
+  std::error_code ec;
+  std::filesystem::remove("test_gamescreen_scores.txt", ec);
+  Fixture fx;
+  fx.board.reload();
+  const std::size_t before = fx.store.load().size();
+  GameScreen screen(fx.context);
+
+  CHECK(screen.onEscape());
+  CHECK(fx.controller.isOver());
+  CHECK_EQ(fx.store.load().size(), before + 1);
+  CHECK(fx.screens.applyPending());
+  CHECK_EQ(fx.lastScreenRequested, ScreenId::Menu);
+}
+
 }  // namespace
 
 int main() {
@@ -359,5 +417,8 @@ int main() {
   testInputMapsToController();
   testGameOverIsScheduledOnce();
   testWorstCaseLayoutFits();
+  testHitShowsRedBorderAndDamagePopup();
+  testHealDoesNotTriggerHitEffects();
+  testEscapeRecordsScoreAndReturnsToMenu();
   return check_summary();
 }

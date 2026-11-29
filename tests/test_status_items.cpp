@@ -152,13 +152,13 @@ void testPotionHealsCapped() {
   Potion potion;
   CHECK_EQ(potion.name(), std::string("Potion"));
 
-  player.takeDamage(15);  // hp 5
+  player.takeDamage(500'000);
   IUsable& usable = potion;
   const std::string message = usable.use(player);
   CHECK(!message.empty());
-  CHECK_EQ(player.hp(), 13);
+  CHECK_EQ(player.hp(), Player::kMaxHp - 500'000 + Potion::kHealAmount);
 
-  potion.use(player);  // 13 + 8 dibatasi kMaxHp
+  potion.use(player);  // heal berikutnya dibatasi kMaxHp
   CHECK_EQ(player.hp(), Player::kMaxHp);
 }
 
@@ -197,9 +197,9 @@ void testInventoryPolymorphism() {
   CHECK_EQ(player.inventory()[1]->name(), std::string("Wobbly Scroll"));
 
   // Pemanggilan lewat pointer basis memicu use() milik kelas turunan.
-  player.takeDamage(10);
+  player.takeDamage(500'000);
   player.inventory()[0]->use(player);
-  CHECK_EQ(player.hp(), 18);
+  CHECK_EQ(player.hp(), Player::kMaxHp - 500'000 + Potion::kHealAmount);
   player.inventory()[1]->use(player);
   CHECK_EQ(player.statuses().size(), static_cast<std::size_t>(1));
 }

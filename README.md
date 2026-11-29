@@ -25,8 +25,10 @@
 | Fitur | Keterangan |
 |---|---|
 | Peta prosedural | Labirin deterministik dari seed; seed sama menghasilkan run sama |
-| Gerak real-time | Collision lingkaran, corner assist, dan i-frame setelah terkena peluru |
+| Gerak real-time | Collision lingkaran, corner assist, dan i-frame 0,35 detik setelah terkena peluru |
 | Pola peluru | Rain, Sweep, Spiral, dan Cross dengan kesulitan yang naik per lantai |
+| Damage besar | HP 1.000.000, peluru 40.000–60.000 acak, Potion memulihkan 400.000 |
+| Umpan balik hit | Camera shake, border merah, dan angka damage merah yang melayang di dekat pemain |
 | Pet Rock | Mengikuti pemain dengan BFS dan gerak halus di posisi body |
 | Peti dan zona aman | 1–3 peti per ruang loot, berisi Potion dan kadang Wobbly Scroll |
 | Item dan status | Inventory 1–9, Hiccups, Overconfident, bonus skor |
@@ -42,7 +44,7 @@ Jelajahi lantai berbentuk labirin, hindari peluru, buka peti, dan turun lewat ta
 |---|---|
 | `W A S D` atau panah | Bergerak |
 | `1`–`9` | Pakai item pada slot tersebut |
-| `Esc` | Keluar |
+| `Esc` | Simpan skor lalu kembali ke menu |
 
 Di menu: ketik langsung di kolom Nama/Seed, `Tab` atau panah atas/bawah untuk pindah kolom, kiri/kanan untuk mengganti kesulitan, `Enter` untuk memilih tombol. Tombol juga bisa diklik dengan mouse.
 

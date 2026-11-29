@@ -6,10 +6,10 @@
 
 namespace rogue {
 
-// Ramuan: memulihkan 8 hp (dibatasi hp maksimum pemain).
+// Ramuan: memulihkan 400.000 hp (dibatasi hp maksimum pemain).
 class Potion : public Item {
  public:
-  static constexpr int kHealAmount = 8;
+  static constexpr int kHealAmount = 400'000;
 
   Potion();
 

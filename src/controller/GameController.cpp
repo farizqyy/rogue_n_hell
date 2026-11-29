@@ -34,7 +34,6 @@ constexpr float kPlayerSpeed = 4.5f;      // petak per detik
 constexpr float kPlayerRadius = 0.32f;
 constexpr float kPlayerHitRadius = 0.25f;
 constexpr float kMaxDt = 0.1f;
-constexpr float kInvulnerableSeconds = 1.0f;
 constexpr float kStatusInterval = 0.25f;
 constexpr float kPetSpeed = 4.0f;           // petak per detik (sedikit di bawah player)
 constexpr float kCornerAssistSpeed = 2.0f;  // petak per detik
@@ -221,11 +220,14 @@ void GameController::startRun(const std::string& name,
     runSeed_ = device();
   }
   rng_.seed(runSeed_);
+  // RNG khusus damage: urutan acak status effect tidak ikut tergeser.
+  damageRng_.seed(mixSeed(runSeed_, 0x3001u));
 
   active_ = false;
   over_ = false;
   steps_ = 0;
   score_ = 0;
+  lastDamage_ = 0;
   difficulty_ = difficulty;
   log_.clear();
   touchingWall_ = false;
@@ -495,16 +497,28 @@ bool GameController::descendIfOnStairs() {
 
 void GameController::damagePlayer() {
   Player& me = player();
-  me.takeDamage(1);
+  const int damage = std::uniform_int_distribution<int>(
+      kBulletDamageMin, kBulletDamageMax)(damageRng_);
+  lastDamage_ = damage;
+  me.takeDamage(damage);
   score_ = std::max(0, score_ - 10);
   invulnerable_ = kInvulnerableSeconds;
-  emit(EventType::Attacked, "Bullet", 1);
-  pushLog("You were hit by a bullet (-1 HP).");
+  emit(EventType::Attacked, "Bullet", damage);
+  pushLog("You were hit by a bullet (-" + std::to_string(damage) + " HP).");
   if (!me.isAlive()) {
     over_ = true;
     pushLog("You died to a bullet. At least you became a funny story.");
     emit(EventType::PlayerDied, "Bullet");
   }
+}
+
+void GameController::giveUp() {
+  if (!active_ || !dungeon_ || over_) return;
+  Player& me = player();
+  me.takeDamage(me.hp());  // pemain dianggap mati
+  over_ = true;
+  pushLog("You gave up. The dungeon will remember that.");
+  emit(EventType::PlayerDied, "Esc");
 }
 
 void GameController::openChest(Player& me, Chest& chest) {
@@ -606,6 +620,7 @@ RunSummary GameController::summary() const {
 Pos GameController::playerPos() const { return player().pos(); }
 Vec2 GameController::playerBody() const { return player().body(); }
 int GameController::playerHp() const { return player().hp(); }
+int GameController::lastDamage() const { return lastDamage_; }
 std::string GameController::playerName() const { return player().name(); }
 int GameController::depth() const { return player().depth(); }
 std::uint32_t GameController::runSeed() const { return runSeed_; }

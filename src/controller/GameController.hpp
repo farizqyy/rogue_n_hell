@@ -39,6 +39,12 @@ struct RunSummary {
 // logika: tidak bergantung pada library tampilan.
 class GameController {
  public:
+  // Peluru memberi damage acak dalam rentang ini (50.000 +/- 10.000).
+  static constexpr int kBulletDamageMin = 40'000;
+  static constexpr int kBulletDamageMax = 60'000;
+  // I-frame singkat setelah kena hit agar damage besar tetap terasa.
+  static constexpr float kInvulnerableSeconds = 0.35f;
+
   GameController();
   ~GameController();
 
@@ -59,6 +65,10 @@ class GameController {
 
   void useItem(std::size_t index);
 
+  // Mengakhiri run secara sukarela (Esc): pemain dianggap mati dan run tidak
+  // bisa dilanjutkan. Tidak melakukan apa-apa bila run sudah selesai.
+  void giveUp();
+
   // Dipakai tes dan injeksi terkontrol: menambah satu peluru.
   void spawnBullet(Vec2 pos, Vec2 vel);
 
@@ -71,6 +81,8 @@ class GameController {
   Pos playerPos() const;
   Vec2 playerBody() const;
   int playerHp() const;
+  // Damage terakhir yang diterima pemain (0 bila belum pernah kena).
+  int lastDamage() const;
   std::string playerName() const;
   int depth() const;
   std::uint32_t runSeed() const;
@@ -108,6 +120,7 @@ class GameController {
   void tickStatuses(float dt);
 
   Rng rng_;
+  Rng damageRng_;
   FortuneTeller fortuneTeller_;
   DungeonGenerator generator_;
   ItemFactory items_;
@@ -122,6 +135,7 @@ class GameController {
   std::uint32_t floorSeed_ = 0;
   int steps_ = 0;
   int score_ = 0;
+  int lastDamage_ = 0;
   bool active_ = false;
   bool over_ = false;
   bool touchingWall_ = false;

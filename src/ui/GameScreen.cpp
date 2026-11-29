@@ -38,9 +38,37 @@ constexpr int kLegendY = 596;
 constexpr int kLegendRow = 24;
 constexpr int kFooterY = 656;
 constexpr int kWindowW = 960;
+constexpr int kWindowH = 680;
 constexpr int kGlyphSize = 30;
 constexpr int kTextSize = 18;
 constexpr int kSmallSize = 16;
+
+// Efek umpan balik saat kena damage.
+constexpr float kShakeSeconds = 0.30f;
+constexpr float kFlashSeconds = 0.45f;
+constexpr float kPopupSeconds = 0.70f;
+constexpr float kShakeX = 6.0f;
+constexpr float kShakeY = 4.0f;
+constexpr int kPopupSize = 22;
+
+// 1000000 -> "1,000,000" agar angka besar mudah dibaca di HUD.
+std::string formatThousands(int value) {
+  const bool negative = value < 0;
+  std::string digits = std::to_string(negative ? -value : value);
+  std::string out;
+  int count = 0;
+  for (auto it = digits.rbegin(); it != digits.rend(); ++it) {
+    if (count == 3) {
+      out.push_back(',');
+      count = 0;
+    }
+    out.push_back(*it);
+    ++count;
+  }
+  if (negative) out.push_back('-');
+  std::reverse(out.begin(), out.end());
+  return out;
+}
 
 // Tinta utama tema (teks gelap di atas panel kaca terang).
 Rgb ink() { return colorOf(ColorId::Default); }
@@ -80,7 +108,8 @@ void drawCellClipped(ICanvas& canvas, int x, int y, char glyph, ColorId color,
 
 }  // namespace
 
-GameScreen::GameScreen(AppContext& context) : context_(context) {}
+GameScreen::GameScreen(AppContext& context)
+    : context_(context), lastHp_(context.controller.playerHp()) {}
 
 // ---------------------------------------------------------------------------
 // Input: dt + vektor gerak real-time
@@ -89,12 +118,26 @@ GameScreen::GameScreen(AppContext& context) : context_(context) {}
 void GameScreen::update(const InputFrame& input) {
   if (finished_) return;
 
+  bool advanced = false;
   try {
     context_.controller.update(input.dt, Vec2{input.moveX, input.moveY});
     message_.clear();
+    advanced = true;
   } catch (const GameException& error) {
     message_ = error.what();
   }
+
+  if (advanced) {
+    const int hp = context_.controller.playerHp();
+    if (lastHp_ >= 0 && hp < lastHp_) triggerHit(context_.controller.lastDamage());
+    lastHp_ = hp;
+  }
+
+  // Timer efek berjalan walau frame ini tidak sempat memajukan permainan.
+  shake_ = std::max(0.0f, shake_ - input.dt);
+  flash_ = std::max(0.0f, flash_ - input.dt);
+  popup_ = std::max(0.0f, popup_ - input.dt);
+  shakeClock_ += input.dt;
 
   if (!context_.controller.isOver()) {
     for (char ch : input.typed) {
@@ -114,6 +157,41 @@ void GameScreen::update(const InputFrame& input) {
   }
 }
 
+void GameScreen::triggerHit(int damage) {
+  shake_ = kShakeSeconds;
+  flash_ = kFlashSeconds;
+  popup_ = kPopupSeconds;
+  popupPos_ = context_.controller.playerBody();
+  popupDamage_ = damage;
+}
+
+Vec2 GameScreen::cameraForDraw() const {
+  Vec2 camera = cameraOrigin(context_.controller, kViewW, kViewH);
+  if (shake_ <= 0.0f) return camera;
+  const float strength = shake_ / kShakeSeconds;
+  camera.x += std::sin(shakeClock_ * 90.0f) * kShakeX * strength;
+  camera.y += std::cos(shakeClock_ * 70.0f) * kShakeY * strength;
+  return camera;
+}
+
+bool GameScreen::onEscape() {
+  if (finished_) return true;
+  // Simpan skor lebih dulu, lalu kembali ke menu. Jalur record sama dengan
+  // GameOverScreen sehingga tidak ada pencatatan ganda.
+  if (!context_.controller.isOver()) {
+    context_.controller.giveUp();
+    try {
+      context_.scores.record(context_.controller.playerName(),
+                             context_.controller.summary().score);
+    } catch (const GameException&) {
+      // Penyimpanan gagal tidak boleh menahan pemain di layar game.
+    }
+  }
+  finished_ = true;
+  context_.screens.go(ScreenId::Menu);
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Tampilan
 // ---------------------------------------------------------------------------
@@ -128,9 +206,10 @@ void GameScreen::draw(ICanvas& canvas) const {
     drawHud(canvas);
     drawLog(canvas);
     drawLegend(canvas);
+    drawHitOverlay(canvas);
 
     if (message_.empty()) {
-      canvas.text(theme::fit(canvas, "WASD/Arrows held: move | 1-9: use item | Esc: quit",
+      canvas.text(theme::fit(canvas, "WASD/Arrows held: move | 1-9: use item | Esc: save & menu",
                              kSmallSize, kWindowW - 2 * kMapX),
                   kMapX, kFooterY, kSmallSize, ink());
     } else {
@@ -143,8 +222,34 @@ void GameScreen::draw(ICanvas& canvas) const {
   }
 }
 
+void GameScreen::drawHitOverlay(ICanvas& canvas) const {
+  const Rgb red = colorOf(ColorId::Red);
+  if (flash_ > 0.0f) {
+    const int thickness =
+        2 + static_cast<int>(std::lround(8.0f * flash_ / kFlashSeconds));
+    canvas.fillRect(0, 0, kWindowW, thickness, red);
+    canvas.fillRect(0, kWindowH - thickness, kWindowW, thickness, red);
+    canvas.fillRect(0, 0, thickness, kWindowH, red);
+    canvas.fillRect(kWindowW - thickness, 0, thickness, kWindowH, red);
+  }
+  if (popup_ <= 0.0f || popupDamage_ <= 0) return;
+
+  const Vec2 camera = cameraForDraw();
+  const int cx =
+      kMapX + static_cast<int>(std::lround((popupPos_.x - camera.x) * kTile));
+  const int baseY =
+      kMapY + static_cast<int>(std::lround((popupPos_.y - camera.y) * kTile));
+  const float progress = 1.0f - popup_ / kPopupSeconds;
+  const std::string text = "-" + formatThousands(popupDamage_);
+  const int w = canvas.textWidth(text, kPopupSize);
+  const int rise = static_cast<int>(std::lround(44.0f * progress));
+  const int x = std::clamp(cx - w / 2, 0, kWindowW - w);
+  const int y = std::clamp(baseY - 24 - rise, 0, kWindowH - kPopupSize);
+  canvas.text(text, x, y, kPopupSize, red);
+}
+
 void GameScreen::drawMap(ICanvas& canvas) const {
-  const Vec2 camera = cameraOrigin(context_.controller, kViewW, kViewH);
+  const Vec2 camera = cameraForDraw();
   const Pos origin{static_cast<int>(std::floor(camera.x)),
                    static_cast<int>(std::floor(camera.y))};
   // Satu petak ekstra di tiap sisi menutup bagian yang terpotong kamera pecahan.
@@ -169,7 +274,7 @@ void GameScreen::drawMap(ICanvas& canvas) const {
 
 void GameScreen::drawBullets(ICanvas& canvas) const {
   const GameController& c = context_.controller;
-  const Vec2 camera = cameraOrigin(c, kViewW, kViewH);
+  const Vec2 camera = cameraForDraw();
   for (const Bullet& bullet : c.bullets()) {
     const int cx =
         kMapX + static_cast<int>(std::lround((bullet.pos.x - camera.x) * kTile));
@@ -187,7 +292,7 @@ void GameScreen::drawPetRock(ICanvas& canvas) const {
   const GameController& c = context_.controller;
   const PetRock* rock = c.petRock();
   if (rock == nullptr) return;
-  const Vec2 camera = cameraOrigin(c, kViewW, kViewH);
+  const Vec2 camera = cameraForDraw();
   const Vec2 body = rock->body();
   const int cx =
       kMapX + static_cast<int>(std::lround((body.x - camera.x) * kTile));
@@ -205,7 +310,7 @@ void GameScreen::drawPetRock(ICanvas& canvas) const {
 
 void GameScreen::drawPlayer(ICanvas& canvas) const {
   const GameController& c = context_.controller;
-  const Vec2 camera = cameraOrigin(c, kViewW, kViewH);
+  const Vec2 camera = cameraForDraw();
   const Vec2 body = c.playerBody();
   const int cx =
       kMapX + static_cast<int>(std::lround((body.x - camera.x) * kTile));
@@ -245,8 +350,9 @@ void GameScreen::drawHud(ICanvas& canvas) const {
                   kTextSize, innerW),
               innerX, y, kTextSize, ink());
   y += kHudLine;
-  canvas.text("HP " + std::to_string(hp) + "/" + std::to_string(Player::kMaxHp), innerX, y,
-              kTextSize, hpColor);
+  canvas.text("HP " + formatThousands(hp) + "/" +
+                  formatThousands(Player::kMaxHp),
+              innerX, y, kTextSize, hpColor);
   y += kHudLine;
   const int gaugeW = std::max(0, std::min(innerW, static_cast<int>(ratio * innerW)));
   canvas.fillRect(innerX, y, innerW, 14, theme::kSilver);  // jalur slider

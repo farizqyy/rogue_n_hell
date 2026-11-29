@@ -63,7 +63,7 @@ void testEntityBase() {
 void testPlayer() {
   Player player("Budi", Pos{2, 2});
   CHECK_EQ(player.name(), std::string("Budi"));
-  CHECK_EQ(Player::kMaxHp, 20);
+  CHECK_EQ(Player::kMaxHp, 1'000'000);
   CHECK_EQ(player.hp(), Player::kMaxHp);
   CHECK_EQ(player.depth(), 1);
   CHECK(player.inventory().empty());
@@ -72,9 +72,9 @@ void testPlayer() {
   CHECK_EQ(player.depth(), 3);
 
   player.takeDamage(12);
-  CHECK_EQ(player.hp(), 8);
+  CHECK_EQ(player.hp(), Player::kMaxHp - 12);
   player.heal(5);
-  CHECK_EQ(player.hp(), 13);
+  CHECK_EQ(player.hp(), Player::kMaxHp - 7);
   player.heal(100);  // dibatasi kMaxHp
   CHECK_EQ(player.hp(), Player::kMaxHp);
 }

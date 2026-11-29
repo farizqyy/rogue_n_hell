@@ -740,21 +740,27 @@ void testBulletDamageAndInvulnerability() {
 
   c.spawnBullet(body, Vec2{});
   c.update(1.0f / 60.0f, Vec2{});
-  CHECK_EQ(c.playerHp(), Player::kMaxHp - 1);
+  const int lost = Player::kMaxHp - c.playerHp();
+  CHECK(lost >= GameController::kBulletDamageMin);
+  CHECK(lost <= GameController::kBulletDamageMax);
+  CHECK_EQ(c.lastDamage(), lost);
   CHECK(c.isInvulnerable());
 
   const int hp = c.playerHp();
   c.spawnBullet(body, Vec2{20.0f, 0.0f});  // lewat saat kebal
-  advance(c, 0.5f, Vec2{});
+  advance(c, 0.2f, Vec2{});
   CHECK_EQ(c.playerHp(), hp);
   CHECK(c.isInvulnerable());
 
-  advance(c, 0.6f, Vec2{});
+  advance(c, 0.2f, Vec2{});
   CHECK(!c.isInvulnerable());
 
   c.spawnBullet(c.playerBody(), Vec2{});
   c.update(1.0f / 60.0f, Vec2{});
-  CHECK_EQ(c.playerHp(), hp - 1);
+  const int lostAgain = hp - c.playerHp();
+  CHECK(lostAgain >= GameController::kBulletDamageMin);
+  CHECK(lostAgain <= GameController::kBulletDamageMax);
+  CHECK_EQ(c.lastDamage(), lostAgain);
 }
 
 void testBulletDiesInSafeRoomWithoutDamage() {
@@ -781,6 +787,19 @@ void testDeathByBullet() {
   CHECK(c.isOver());
   CHECK_EQ(recorder.count(EventType::PlayerDied), 1);
   CHECK_EQ(recorder.events.back().detail, std::string("Bullet"));
+  CHECK_THROWS(c.update(0.016f, Vec2{}), InvalidMoveException);
+}
+
+void testGiveUpEndsRun() {
+  GameController c;
+  Recorder recorder;
+  c.addObserver(&recorder);
+  c.startRun("Budi", "5", Difficulty::Mudah);
+  c.giveUp();
+  CHECK(c.isOver());
+  CHECK_EQ(c.playerHp(), 0);
+  CHECK_EQ(recorder.count(EventType::PlayerDied), 1);
+  CHECK_EQ(recorder.events.back().detail, std::string("Esc"));
   CHECK_THROWS(c.update(0.016f, Vec2{}), InvalidMoveException);
 }
 
@@ -832,7 +851,10 @@ void testBulletHitReducesScore() {
   const int before = c.summary().score;
   c.spawnBullet(c.playerBody(), Vec2{});
   c.update(1.0f / 60.0f, Vec2{});
-  CHECK_EQ(c.playerHp(), Player::kMaxHp - 1);
+  const int lost = Player::kMaxHp - c.playerHp();
+  CHECK(lost >= GameController::kBulletDamageMin);
+  CHECK(lost <= GameController::kBulletDamageMax);
+  CHECK_EQ(c.lastDamage(), lost);
   CHECK_EQ(c.summary().score, before - 10);
 }
 
@@ -878,10 +900,10 @@ void testUseItem() {
   }
   CHECK_EQ(message, std::string("Item not found."));
 
-  playerOf(c).takeDamage(10);
+  playerOf(c).takeDamage(500'000);
   recorder.events.clear();
   c.useItem(0);
-  CHECK_EQ(c.playerHp(), Player::kMaxHp - 10 + 8);
+  CHECK_EQ(c.playerHp(), Player::kMaxHp - 500'000 + Potion::kHealAmount);
   CHECK_EQ(c.inventoryNames(), (std::vector<std::string>{"Wobbly Scroll"}));
   CHECK_EQ(recorder.count(EventType::StatusApplied), 0);
 
@@ -1107,6 +1129,7 @@ int main() {
   testBulletDamageAndInvulnerability();
   testBulletDiesInSafeRoomWithoutDamage();
   testDeathByBullet();
+  testGiveUpEndsRun();
   testStatusExpiresWithTime();
   testHiccupsMovesPlayerWithoutInput();
   testScrollUseAddsScore();

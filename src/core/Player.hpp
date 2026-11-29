@@ -13,7 +13,7 @@ class Item;
 // Pemain. Gerakannya diatur GameController secara real-time.
 class Player : public Entity {
  public:
-  static constexpr int kMaxHp = 20;
+  static constexpr int kMaxHp = 1'000'000;
 
   Player(std::string name, Pos pos);
 

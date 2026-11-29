@@ -137,6 +137,7 @@ readInput()
 - `applyPending()` membuat layar baru di titik aman.
 - `retired_` menahan layar lama satu siklus agar aman ketika sebuah layar memanggil `go()` dari dalam `update()` sendiri.
 - Esc memanggil `IScreen::onEscape()` terlebih dahulu. Jika layar mengembalikan `true`, Esc dianggap ditangani; jika tidak, `context.quit` dipanggil.
+- `GameScreen::onEscape()` memanggil `GameController::giveUp()`, mencatat skor lewat `ScoreService`, lalu `screens.go(ScreenId::Menu)`. Jalur ini sama dengan `GameOverScreen` sehingga skor tidak tercatat dua kali.
 
 ### 4.3 `AppContext`
 
@@ -341,8 +342,11 @@ Pet Rock tidak bisa dilukai. Di layar, Pet Rock digambar terpisah di posisi body
 - `BulletField::advance()` memindahkan peluru dan membuang yang keluar peta atau masuk safe zone.
 - Peluru menembus tembok.
 - `removeHits(playerBody, kPlayerHitRadius)` memeriksa tabrakan dengan radius 0.25.
-- Satu hit mengurangi 1 HP, mengurangi skor 10, memberi i-frame 1 detik, dan memancarkan `Attacked`.
+- Satu hit mengurangi HP sebesar damage acak 40.000–60.000 (`kBulletDamageMin`..`kBulletDamageMax`), mengurangi skor 10, memberi i-frame 0,35 detik, dan memancarkan `Attacked` beserta nilai damage.
+- RNG damage terpisah (`damageRng_`) di-seed dari `runSeed_`, sehingga urutan acak status effect tidak berubah.
+- `lastDamage_` menyimpan damage terakhir agar UI bisa menampilkan angka penuh walau HP terpotong ke 0.
 - Jika HP habis, `PlayerDied` dipancarkan dan run berakhir.
+- `giveUp()` (Esc) menganggap pemain mati, memancarkan `PlayerDied` dengan detail `"Esc"`, lalu UI menyimpan skor dan kembali ke menu.
 
 ### 6.7 Peti dan Inventory
 
@@ -538,7 +542,7 @@ Catatan kejujuran untuk pemeriksaan:
 | Layar | Isi |
 |---|---|
 | `MenuScreen` | Nama, seed, difficulty, tombol Start/Leaderboard/Quit, leaderboard 5 besar. |
-| `GameScreen` | Peta, peluru, Pet Rock, pemain, HUD, log, legenda, footer bantuan. |
+| `GameScreen` | Peta, peluru, Pet Rock, pemain, HUD, log, legenda, footer bantuan; efek hit berupa camera shake, border merah, dan angka damage melayang. |
 | `GameOverScreen` | Ringkasan run, achievement, statistik, leaderboard, tombol Play Again/Menu. |
 | `LeaderboardScreen` | 10 besar dengan rank, nama, skor, gelar, dan tombol Back. |
 
@@ -547,7 +551,8 @@ Catatan kejujuran untuk pemeriksaan:
 Handler UI sengaja tipis:
 
 - `MenuScreen` hanya memindahkan fokus, memvalidasi input lewat `InputValidator`, lalu memanggil `GameController::startRun()` atau `ScreenManager::go()`.
-- `GameScreen::update()` meneruskan `dt` dan vektor gerak ke `GameController::update()`.
+- `GameScreen::update()` meneruskan `dt` dan vektor gerak ke `GameController::update()`, lalu membandingkan HP untuk memicu shake, border merah, dan popup damage.
+- `GameScreen::onEscape()` menyimpan skor lewat `ScoreService` dan kembali ke menu.
 - `GameOverScreen` memanggil `ScoreBoard` dan `TitleGenerator`, lalu berpindah layar.
 - `LeaderboardScreen` memuat `ScoreBoard` dan kembali ke menu lewat `ScreenManager`.
 

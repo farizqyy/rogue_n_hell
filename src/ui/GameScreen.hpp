@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "core/Types.hpp"
 #include "ui/AppContext.hpp"
 #include "ui/IScreen.hpp"
 
@@ -17,7 +18,13 @@ class GameScreen : public IScreen {
   void update(const InputFrame& input) override;
   void draw(ICanvas& canvas) const override;
 
+  // Esc saat bermain: skor disimpan lebih dulu, lalu kembali ke menu.
+  bool onEscape() override;
+
  private:
+  void triggerHit(int damage);
+  Vec2 cameraForDraw() const;
+  void drawHitOverlay(ICanvas& canvas) const;
   void drawMap(ICanvas& canvas) const;
   void drawBullets(ICanvas& canvas) const;
   void drawPetRock(ICanvas& canvas) const;
@@ -29,6 +36,15 @@ class GameScreen : public IScreen {
   AppContext& context_;
   std::string message_;  // galat dari controller (mis. item tidak ada)
   bool finished_ = false;  // Game Over sudah dijadwalkan
+
+  // Efek umpan balik saat kena damage.
+  int lastHp_ = -1;          // -1 = belum ada pembanding
+  float shake_ = 0.0f;       // sisa waktu camera shake
+  float flash_ = 0.0f;       // sisa waktu border merah
+  float popup_ = 0.0f;       // sisa waktu angka damage
+  float shakeClock_ = 0.0f;  // fase gelombang shake
+  Vec2 popupPos_{};          // posisi dunia saat hit
+  int popupDamage_ = 0;
 };
 
 }  // namespace rogue
