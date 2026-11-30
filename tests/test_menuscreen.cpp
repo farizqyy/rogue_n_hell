@@ -8,6 +8,7 @@
 #include "controller/GameController.hpp"
 #include "controller/ScoreService.hpp"
 #include "core/Achievement.hpp"
+#include "core/Exceptions.hpp"
 #include "core/IScoreStore.hpp"
 #include "core/Rng.hpp"
 #include "core/ScoreBoard.hpp"
@@ -27,9 +28,14 @@ constexpr int kH = 680;
 
 class MemoryStore : public IScoreStore {
  public:
-  std::vector<ScoreEntry> load() override { return data; }
+  std::vector<ScoreEntry> load() override {
+    if (failLoad) throw ScoreFileException("Score file cannot be read.");
+    return data;
+  }
   void save(const std::vector<ScoreEntry>& entries) override { data = entries; }
   std::vector<ScoreEntry> data;
+  // Bila true, load() melempar: meniru berkas skor yang rusak.
+  bool failLoad = false;
 };
 
 struct Fixture {
@@ -107,6 +113,24 @@ bool hasRedStroke(const RecordingCanvas& canvas) {
     }
   }
   return false;
+}
+// Indeks chip kesulitan yang terpilih, atau -1. Hanya chip terpilih yang
+// digambar dengan warna kSilver (atau kLeaf saat chip itu difokuskan) pada
+// posisi chip.
+int selectedDifficulty(const RecordingCanvas& canvas) {
+  constexpr int kChipX = 230;
+  constexpr int kChipW = 70;
+  constexpr int kChipY = 300;
+  constexpr int kChipH = 36;
+  for (int i = 0; i < 3; ++i) {
+    const int x = kChipX + i * 74;
+    for (const Rgb face : {theme::kSilver, theme::kLeaf}) {
+      for (const auto& r : canvas.roundFills(face)) {
+        if (r.x == x && r.y == kChipY && r.w == kChipW && r.h == kChipH) return i;
+      }
+    }
+  }
+  return -1;
 }
 
 void testTitleAndTagline() {
@@ -330,7 +354,9 @@ void testDraftSurvivesLeaderboardRoundTrip() {
   { MenuScreen again(fx.context);
     RecordingCanvas canvas = render(again);
     CHECK(canvas.hasText("Teach"));
-    CHECK(canvas.hasText("42")); }
+    CHECK(canvas.hasText("42"));
+    // Kesulitan terpilih juga harus ikut kembali: chip "Hard".
+    CHECK_EQ(selectedDifficulty(canvas), 2); }
 }
 
 // Enter dan karakter di frame yang sama: karakter masuk ke field yang fokus
@@ -342,8 +368,9 @@ void testTypedUsesFocusAtFrameStart() {
   f.pressed.push_back(Key::Enter);   // Name -> Seed
   f.typed = std::string("7");
   menu.update(f);
-  CHECK(render(menu).hasText("7"));       // karakter tetap di field Name
-  CHECK(fx.context.draftSeed.empty());   // seed tidak ikut terisi
+  // Digit harus masuk ke field Name; kalau salah, ia mendarat di field Seed.
+  CHECK_EQ(fx.context.draftName, std::string("7"));
+  CHECK(fx.context.draftSeed.empty());
 }
 
 // Layar pertama tidak menampilkan galat validasi sebelum ada input.
@@ -353,6 +380,46 @@ void testNoValidationErrorBeforeInput() {
   RecordingCanvas canvas = render(menu);
   CHECK(!canvas.hasText("Name must be at least 3 characters."));
   CHECK(!hasRedStroke(canvas));
+}
+
+// Klik field Name menandai field itu sudah disentuh: galat validasi dan ring
+// merah tombol Start baru muncul setelah klik itu.
+void testClickNameFieldRevealsValidationError() {
+  Fixture fx;
+  MenuScreen menu(fx.context);
+  // Belum ada sentuhan: belum ada galat.
+  CHECK(!render(menu).hasText("Name must be at least 3 characters."));
+  // Klik di dalam field Name (kFieldX=230, kNameY=190).
+  menu.update(clickAt(240, 200));
+  RecordingCanvas canvas = render(menu);
+  CHECK(canvas.hasText("Name must be at least 3 characters."));
+  CHECK(hasRedStroke(canvas));
+}
+
+// Karakter yang difilter tidak dianggap "menyentuh" field: mengetik "!"
+// di field Name yang kosong tidak boleh memunculkan galat validasi.
+void testRejectedCharDoesNotRevealValidationError() {
+  Fixture fx;
+  MenuScreen menu(fx.context);
+  menu.update(typed("!"));   // karakter tidak valid, ditolak filter
+  RecordingCanvas canvas = render(menu);
+  CHECK(!canvas.hasText("Name must be at least 3 characters."));
+  CHECK(!hasRedStroke(canvas));
+  // Karakter yang diterima baru menandai field sebagai disentuh.
+  menu.update(typed("A"));
+  canvas = render(menu);
+  CHECK(canvas.hasText("Name must be at least 3 characters."));
+}
+
+// Galat sistem (mis. berkas skor tidak terbaca) harus tampil sebagai
+// pesan sistem, bukan digantikan galat validasi nama yang belum disentuh.
+void testSystemMessageShownInsteadOfValidationError() {
+  Fixture fx;
+  fx.store.failLoad = true;
+  MenuScreen menu(fx.context);
+  RecordingCanvas canvas = render(menu);
+  CHECK(canvas.hasText("Score file cannot be read."));
+  CHECK(!canvas.hasText("Name must be at least 3 characters."));
 }
 
 // Pesan sekali pakai dari layar sebelumnya tampil di menu lalu dibersihkan.
@@ -384,6 +451,9 @@ int main() {
   testDraftSurvivesLeaderboardRoundTrip();
   testTypedUsesFocusAtFrameStart();
   testNoValidationErrorBeforeInput();
+  testClickNameFieldRevealsValidationError();
+  testRejectedCharDoesNotRevealValidationError();
+  testSystemMessageShownInsteadOfValidationError();
   testNoticeShownOnce();
   return check_summary();
 }

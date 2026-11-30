@@ -96,10 +96,14 @@ void MenuScreen::moveFocus(int delta) {
 
 void MenuScreen::type(char ch, Focus target) {
   if (target == Focus::Name) {
-    nameTouched_ = true;
     const bool ok = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
                     (ch >= '0' && ch <= '9') || ch == ' ';
-    if (ok && name_.size() < kMaxNameChars) name_ += ch;
+    // Hanya karakter yang benar-benar diterima yang menandai field sudah
+    // disentuh; karakter yang difilter tidak boleh memunculkan galat.
+    if (ok && name_.size() < kMaxNameChars) {
+      name_ += ch;
+      nameTouched_ = true;
+    }
   } else if (target == Focus::Seed) {
     if (ch >= '0' && ch <= '9' && seed_.size() < kMaxSeedChars) seed_ += ch;
   }
@@ -270,11 +274,14 @@ void MenuScreen::draw(ICanvas& canvas) const {
                 selected ? ink : dim);
   }
 
-  // Galat validasi baru tampil setelah pemain menyentuh field Name, supaya
+  // Galat validasi hanya tampil setelah pemain menyentuh field Name, supaya
   // layar pertama tidak terbaca sebagai pesan error. Pesan sistem (mis.
-  // leaderboard gagal dimuat) tetap tampil kapan saja.
-  const std::string error = validationMessage().empty() ? message_ : validationMessage();
-  if (!error.empty() && (nameTouched_ || !message_.empty())) {
+  // leaderboard gagal dimuat) tidak bergantung pada sentuhan dan tetap
+  // tampil apa adanya.
+  const std::string validation = validationMessage();
+  const std::string error =
+      (nameTouched_ && !validation.empty()) ? validation : message_;
+  if (!error.empty()) {
     canvas.text(theme::fit(canvas, "! " + error, kSmallSize,
                            kBoardX - kLabelX - 20),
                 kLabelX, kErrorY, kSmallSize, red);
@@ -314,12 +321,12 @@ void MenuScreen::draw(ICanvas& canvas) const {
   }
 
   if (!context_.musicStatus.empty()) {
-    centered(canvas, context_.musicStatus, kPanelY + kPanelH - 88, kSmallSize, dim);
+    centered(canvas, context_.musicStatus, kPanelY + kPanelH - 80, kSmallSize, dim);
   }
   // Pesan sekali pakai dari layar sebelumnya (mis. "Score saved: 1234").
   // `centered` memotong teks panjang dengan theme::fit.
   if (!notice_.empty()) {
-    centered(canvas, notice_, kPanelY + kPanelH - 64, kSmallSize, dim);
+    centered(canvas, notice_, kPanelY + kPanelH - 60, kSmallSize, dim);
   }
   centered(canvas,
            "Tab/Arrows: focus  Left/Right: difficulty  Enter: select  Esc: quit",
