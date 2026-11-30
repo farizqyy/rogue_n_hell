@@ -339,6 +339,10 @@ void testInputMapsToController() {
     }
   }
   CHECK(moved);
+  // 0,4 detik setelah pesan: pesan HARUS masih ada (dulu hilang seketika).
+  CHECK(render(screen).hasText("! Item not found."));
+  // Setelah timer 1,5 detik habis, pesan hilang.
+  for (int i = 0; i < 20; ++i) screen.update(held(0, 0, 0.1f));
   CHECK(!render(screen).hasText("! Item not found."));
 
   // Pakai item: Potion di slot 1.
@@ -346,6 +350,15 @@ void testInputMapsToController() {
   fx.me().inventory().push_back(std::make_shared<Potion>());
   screen.update(typed("1"));
   CHECK(fx.me().inventory().empty());
+}
+
+// Footer tidak boleh mengklaim "save" yang belum diketahui hasilnya.
+void testFooterDoesNotClaimSave() {
+  Fixture fx;
+  GameScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+  CHECK(canvas.hasText("Esc: end run & menu"));
+  CHECK(!canvas.hasText("Esc: save & menu"));
 }
 
 // (g) Run selesai: pindah ke Game Over tepat sekali, input sesudahnya aman.
@@ -456,6 +469,7 @@ void testEscapeRecordsScoreAndReturnsToMenu() {
   CHECK_EQ(fx.store.load().size(), before + 1);
   CHECK(fx.screens.applyPending());
   CHECK_EQ(fx.lastScreenRequested, ScreenId::Menu);
+  CHECK(fx.context.notice.rfind("Score saved: ", 0) == 0);
 }
 
 }  // namespace
@@ -479,5 +493,6 @@ int main() {
   testHitEffectsScaleWithDamage();
   testHealDoesNotTriggerHitEffects();
   testEscapeRecordsScoreAndReturnsToMenu();
+  testFooterDoesNotClaimSave();
   return check_summary();
 }

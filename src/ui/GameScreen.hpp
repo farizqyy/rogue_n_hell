@@ -22,6 +22,9 @@ class GameScreen : public IScreen {
     int rise = 0;
   };
 
+  // Lama pesan galat tetap tampil (detik).
+  static constexpr float kMessageSeconds = 1.5f;
+
   explicit GameScreen(AppContext& context);
 
   // Pemetaan damage (kBulletDamageMin..Max) ke intensitas efek. Murni agar
@@ -48,6 +51,7 @@ class GameScreen : public IScreen {
 
   AppContext& context_;
   std::string message_;  // galat dari controller (mis. item tidak ada)
+  float messageTimer_ = 0.0f;  // sisa waktu tampil message_
   bool finished_ = false;  // Game Over sudah dijadwalkan
 
   // Efek umpan balik saat kena damage.

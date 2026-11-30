@@ -146,13 +146,19 @@ GameScreen::HitEffect GameScreen::effectForDamage(int damage) {
 void GameScreen::update(const InputFrame& input) {
   if (finished_) return;
 
+  // Timer pesan memakai dt asli (bukan dt yang dijepit controller) agar pesan
+  // bertahan sekitar kMessageSeconds detik waktu nyata.
+  messageTimer_ = std::max(0.0f, messageTimer_ - input.dt);
+  if (messageTimer_ <= 0.0f) message_.clear();
+
   bool advanced = false;
   try {
     context_.controller.update(input.dt, Vec2{input.moveX, input.moveY});
-    message_.clear();
+    if (messageTimer_ <= 0.0f) message_.clear();
     advanced = true;
   } catch (const GameException& error) {
     message_ = error.what();
+    messageTimer_ = kMessageSeconds;
   }
 
   if (advanced) {
@@ -175,6 +181,7 @@ void GameScreen::update(const InputFrame& input) {
         message_.clear();
       } catch (const GameException& error) {
         message_ = error.what();
+        messageTimer_ = kMessageSeconds;
       }
     }
   }
@@ -214,11 +221,14 @@ bool GameScreen::onEscape() {
   // GameOverScreen sehingga tidak ada pencatatan ganda.
   if (!context_.controller.isOver()) {
     context_.controller.giveUp();
+    // Hasil simpan dibawa ke menu lewat notice, supaya kegagalan tidak diam-diam.
     try {
-      context_.scores.record(context_.controller.playerName(),
-                             context_.controller.summary().score);
-    } catch (const GameException&) {
+      const int score = context_.controller.summary().score;
+      context_.scores.record(context_.controller.playerName(), score);
+      context_.notice = "Score saved: " + std::to_string(score);
+    } catch (const GameException& error) {
       // Penyimpanan gagal tidak boleh menahan pemain di layar game.
+      context_.notice = "Score not saved: " + std::string(error.what());
     }
   }
   finished_ = true;
@@ -243,7 +253,7 @@ void GameScreen::draw(ICanvas& canvas) const {
     drawHitOverlay(canvas);
 
     if (message_.empty()) {
-      canvas.text(theme::fit(canvas, "WASD/Arrows held: move | 1-9: use item | Esc: save & menu",
+      canvas.text(theme::fit(canvas, "WASD/Arrows held: move | 1-9: use item | Esc: end run & menu",
                              kSmallSize, kWindowW - 2 * kMapX),
                   kMapX, kFooterY, kSmallSize, ink());
     } else {
