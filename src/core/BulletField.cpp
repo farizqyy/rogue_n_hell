@@ -11,7 +11,7 @@ namespace rogue {
 
 bool BulletField::spawn(Vec2 pos, Vec2 vel) {
   if (bullets_.size() >= kMaxBullets) return false;
-  bullets_.push_back(Bullet{pos, vel});
+  bullets_.push_back(Bullet{pos, vel, pos});
   return true;
 }
 
@@ -46,7 +46,7 @@ void BulletField::advance(float dt, const Dungeon& dungeon) {
         dead = true;
       }
     }
-    if (!dead) kept.push_back(Bullet{to, bullet.vel});
+    if (!dead) kept.push_back(Bullet{to, bullet.vel, from});
   }
   bullets_ = std::move(kept);
 }
@@ -58,9 +58,20 @@ std::size_t BulletField::removeHits(Vec2 center, float radius) {
   bullets_.erase(
       std::remove_if(bullets_.begin(), bullets_.end(),
                      [&](const Bullet& bullet) {
-                       const float dx = bullet.pos.x - center.x;
-                       const float dy = bullet.pos.y - center.y;
-                       return dx * dx + dy * dy < reachSq;
+                       // Sapu segmen prev -> pos agar peluru yang melintas
+                       // pemain di antara dua frame tetap terkena.
+                       const Vec2 delta = bullet.pos - bullet.prev;
+                       const float distance = length(delta);
+                       const int samples =
+                           std::max(1, static_cast<int>(std::ceil(distance / 0.1f)));
+                       for (int i = 0; i <= samples; ++i) {
+                         const float t =
+                             static_cast<float>(i) / static_cast<float>(samples);
+                         const float px = bullet.prev.x + delta.x * t - center.x;
+                         const float py = bullet.prev.y + delta.y * t - center.y;
+                         if (px * px + py * py < reachSq) return true;
+                       }
+                       return false;
                      }),
       bullets_.end());
   return before - bullets_.size();

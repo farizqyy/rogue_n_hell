@@ -68,6 +68,18 @@ void testRemoveHits() {
   CHECK_EQ(f.size(), static_cast<std::size_t>(1));
 }
 
+// Peluru yang melintas pemain di antara dua frame harus tetap mengenai.
+void testBulletSweepsAcrossPlayer() {
+  Dungeon d = openMap();
+  BulletField f;
+  // Awal (5.5, 5.2): jarak 0,3 dari pusat pemain — DI DALAM jangkauan 0,37.
+  // Akhir (5.5, 7.2): jarak 1,7 dari pusat — DI LUAR jangkauan, jadi uji
+  // titik akhir saja pasti gagal dan hanya sapuan yang menangkapnya.
+  CHECK(f.spawn(Vec2{5.5f, 5.2f}, Vec2{0.0f, 20.0f}));
+  f.advance(0.1f, d);
+  CHECK_EQ(f.removeHits(Vec2{5.5f, 5.5f}, 0.25f), static_cast<std::size_t>(1));
+}
+
 void testCap() {
   Dungeon d = openMap();
   BulletField f;
@@ -171,6 +183,7 @@ int main() {
   testBulletDiesInSafeTile();
   testBulletLeavesMap();
   testRemoveHits();
+  testBulletSweepsAcrossPlayer();
   testCap();
   testClear();
   testPatternDeterministic();
