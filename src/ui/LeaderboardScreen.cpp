@@ -68,6 +68,10 @@ void LeaderboardScreen::draw(ICanvas& canvas) const {
   theme::background(canvas, kWindowW, kWindowH);
   theme::window(canvas, kPanelX, kPanelY, kPanelW, kPanelH, "Leaderboard");
 
+  // Garis pemisah memakai kSilverDark (bukan kGlassBottom yang nyaris tak
+  // terlihat di atas badan kaca); warna yang sama dengan hairline GameScreen.
+  const int ruleEnd = kPanelX + kPanelW - 40;
+
   int y = kPanelY + theme::kTitleBarH + 20;
   canvas.text("Rank", kRankX, y, kSmallSize, muted);
   canvas.text("Name", kNameX, y, kSmallSize, muted);
@@ -75,23 +79,29 @@ void LeaderboardScreen::draw(ICanvas& canvas) const {
               kSmallSize, muted);
   canvas.text("Title", kTitleX, y, kSmallSize, muted);
   y += kLine;
+  // Garis bawah header kolom, tepat di atas baris data pertama.
+  canvas.line(kRankX, y - 6, ruleEnd, y - 6, 1.0f, theme::kSilverDark);
 
   if (top_.empty()) {
     canvas.text("(no scores yet)", kNameX, y, kTextSize, muted);
   }
   for (std::size_t i = 0; i < top_.size(); ++i) {
+    // Peringkat 1 memakai token aksen agar baris teratas menonjol.
+    const Rgb rowInk = (i == 0) ? theme::kTextAccent : ink;
     const std::string rank = std::to_string(i + 1) + ".";
     const std::string score = std::to_string(top_[i].score);
-    canvas.text(rank, kRankX, y, kTextSize, ink);
+    canvas.text(rank, kRankX, y, kTextSize, rowInk);
     canvas.text(theme::fit(canvas, top_[i].name, kTextSize,
                            kScoreRight - kNameX - 70),
-                kNameX, y, kTextSize, ink);
+                kNameX, y, kTextSize, rowInk);
     canvas.text(score, kScoreRight - canvas.textWidth(score, kTextSize), y,
-                kTextSize, ink);
+                kTextSize, rowInk);
     canvas.text(theme::fit(canvas, top_[i].title, kTextSize,
                            kPanelX + kPanelW - 40 - kTitleX),
-                kTitleX, y, kTextSize, ink);
+                kTitleX, y, kTextSize, rowInk);
     y += kLine;
+    // Pemisah tipis di antara baris data (di bawah baris ini).
+    canvas.line(kRankX, y - 6, ruleEnd, y - 6, 1.0f, theme::kSilverDark);
   }
 
   if (!message_.empty()) {

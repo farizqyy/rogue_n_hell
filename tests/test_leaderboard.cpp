@@ -15,6 +15,7 @@
 #include "ui/AppContext.hpp"
 #include "ui/LeaderboardScreen.hpp"
 #include "ui/ScreenManager.hpp"
+#include "ui/Theme.hpp"
 
 using namespace rogue;
 
@@ -107,11 +108,32 @@ void testBackButtonAndEscape() {
   CHECK(fx.requested.back() == ScreenId::Menu);
 }
 
+// Header kolom punya garis bawah; baris punya pemisah halus.
+void testLeaderboardHasRowSeparators() {
+  Fixture fx;
+  fx.store.data = {ScoreEntry{"Sari", 1042, "Coffee Shop Legend"},
+                   ScoreEntry{"Budi", 817, "Sewer Knight"}};
+  LeaderboardScreen board(fx.context);
+  RecordingCanvas canvas;
+  board.draw(canvas);
+  int separators = 0;
+  int rules = 0;  // garis pemisah tabel: header + satu per baris data
+  for (const auto& c : canvas.calls) {
+    if (c.kind != RecordingCanvas::Kind::Line) continue;
+    ++separators;
+    if (c.color == theme::kSilverDark) ++rules;
+  }
+  CHECK(separators >= 2);
+  CHECK(rules >= 3);
+  CHECK(canvas.allInside(kW, kH));
+}
+
 }  // namespace
 
 int main() {
   testShowsFullBoard();
   testEmptyBoard();
   testBackButtonAndEscape();
+  testLeaderboardHasRowSeparators();
   return check_summary();
 }
