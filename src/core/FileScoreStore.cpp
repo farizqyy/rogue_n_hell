@@ -59,10 +59,13 @@ bool hasLineBreak(const std::string& text) {
 
 FileScoreStore::FileScoreStore(std::string path) : path_(std::move(path)) {}
 
-std::vector<ScoreEntry> FileScoreStore::load() {
+std::vector<ScoreEntry> FileScoreStore::readEntries(bool strict) {
   std::error_code ec;
   const std::filesystem::path path(path_);
-  if (!std::filesystem::exists(path, ec)) return {};  // belum ada skor
+  if (!std::filesystem::exists(path, ec)) {
+    if (ec) throw ScoreFileException("Score file cannot be read: " + ec.message());
+    return {};  // belum ada skor
+  }
   if (!std::filesystem::is_regular_file(path, ec)) {
     throw ScoreFileException("Score file cannot be read.");
   }
@@ -77,10 +80,22 @@ std::vector<ScoreEntry> FileScoreStore::load() {
   while (std::getline(in, line)) {
     if (!line.empty() && line.back() == '\r') line.pop_back();  // CRLF
     if (line.empty()) continue;
-    entries.push_back(parseLine(line));
+    try {
+      entries.push_back(parseLine(line));
+    } catch (const ScoreFileException&) {
+      if (strict) throw;
+      // Mode toleran: baris rusak dilewati agar papan skor tetap jalan.
+    }
+  }
+  if (in.bad()) {
+    throw ScoreFileException("Score file read failed.");
   }
   return entries;
 }
+
+std::vector<ScoreEntry> FileScoreStore::load() { return readEntries(false); }
+
+std::vector<ScoreEntry> FileScoreStore::loadStrict() { return readEntries(true); }
 
 void FileScoreStore::save(const std::vector<ScoreEntry>& entries) {
   // Tolak entri yang akan merusak format berkas.
@@ -91,16 +106,47 @@ void FileScoreStore::save(const std::vector<ScoreEntry>& entries) {
     }
   }
 
-  std::ofstream out(std::filesystem::path(path_), std::ios::binary | std::ios::trunc);
-  if (!out.is_open()) {
-    throw ScoreFileException("Failed to open score file for writing.");
+  // Tulis ke berkas sementara dulu; berkas asli hanya diganti setelah lengkap.
+  const std::filesystem::path target(path_);
+  const std::filesystem::path tmp(path_ + ".tmp");
+  std::error_code ec;
+  {
+    std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+    if (!out.is_open()) {
+      throw ScoreFileException("Failed to open score file for writing.");
+    }
+    for (const ScoreEntry& entry : entries) {
+      out << entry.score << '|' << entry.name << '|' << entry.title << '\n';
+    }
+    out.flush();
+    if (!out.good()) {
+      out.close();
+      std::filesystem::remove(tmp, ec);
+      throw ScoreFileException("Failed to write score file.");
+    }
   }
-  for (const ScoreEntry& entry : entries) {
-    out << entry.score << '|' << entry.name << '|' << entry.title << '\n';
-  }
-  out.flush();
-  if (!out.good()) {
-    throw ScoreFileException("Failed to write score file.");
+
+  // Ganti berkas asli. Jika rename gagal dan target berkas biasa, hapus target
+  // lalu coba lagi (jalur cadangan untuk platform yang tak mengganti otomatis).
+  // Target yang bukan berkas biasa (mis. direktori) tidak pernah dihapus.
+  std::filesystem::rename(tmp, target, ec);
+  if (ec) {
+    std::error_code kindEc;
+    if (std::filesystem::is_regular_file(target, kindEc)) {
+      std::error_code removeEc;
+      std::filesystem::remove(target, removeEc);
+      std::error_code retryEc;
+      std::filesystem::rename(tmp, target, retryEc);
+      if (retryEc) {
+        std::error_code cleanupEc;
+        std::filesystem::remove(tmp, cleanupEc);
+        throw ScoreFileException("Failed to replace score file: " + retryEc.message());
+      }
+    } else {
+      std::error_code cleanupEc;
+      std::filesystem::remove(tmp, cleanupEc);
+      throw ScoreFileException("Failed to replace score file: " + ec.message());
+    }
   }
 }
 

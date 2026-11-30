@@ -56,7 +56,7 @@ SecurityCheck formatCheck(const std::string& path) {
   }
   try {
     FileScoreStore store(path);
-    (void)store.load();
+    (void)store.loadStrict();
     check.passed = true;
     check.detail = "parsed without errors";
   } catch (const GameException& error) {

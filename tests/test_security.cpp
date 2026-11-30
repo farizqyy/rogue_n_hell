@@ -104,6 +104,19 @@ void testCorruptFormatFails() {
   fs::remove(file);
 }
 
+// Satu baris rusak di antara baris sah tetap harus gagal audit (mode ketat).
+void testSingleCorruptLineFailsAudit() {
+  clearNetworkMode();
+  const fs::path file = tempPath("one_bad_line.txt");
+  {
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    out << "12|Budi|Gelar\nbaris rusak\n30|Sari|Gelar\n";
+  }
+  const SecurityReport report = SecurityAudit(file.string()).run();
+  CHECK(!passed(report, "score-format"));
+  fs::remove(file);
+}
+
 void testNetworkModeMustBeOffline() {
   const fs::path file = tempPath("network.txt");
   fs::remove(file);
@@ -155,6 +168,7 @@ int main() {
   testMissingFileIsSafe();
   testDirectoryPathFails();
   testCorruptFormatFails();
+  testSingleCorruptLineFailsAudit();
   testNetworkModeMustBeOffline();
 #ifndef _WIN32
   testSymlinkFails();
