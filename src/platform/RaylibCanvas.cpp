@@ -123,13 +123,15 @@ void RaylibCanvas::gradientRoundRect(int x, int y, int w, int h, float radius,
     const int by = y + (h * i) / kBands;
     const int bh = (h * (i + 1)) / kBands - (h * i) / kBands;
     if (bh <= 0) continue;
-    const float t = (static_cast<float>(i) + 0.5f) / static_cast<float>(kBands);
+    // Pita pertama persis warna atas, pita terakhir persis warna bawah;
+    // alfa ikut diinterpolasi seperti kanal RGB.
+    const float t = static_cast<float>(i) / static_cast<float>(kBands - 1);
     const auto mix = [t](std::uint8_t a, std::uint8_t b) {
       return static_cast<std::uint8_t>(std::lround(
           static_cast<float>(a) + (static_cast<float>(b) - static_cast<float>(a)) * t));
     };
     const Rgb c{mix(top.r, bottom.r), mix(top.g, bottom.g), mix(top.b, bottom.b),
-                top.a};
+                mix(top.a, bottom.a)};
     BeginScissorMode(x, by, w, bh);
     DrawRectangleRounded(rec, roundness, 12, toColor(c));
     EndScissorMode();

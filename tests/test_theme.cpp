@@ -129,19 +129,10 @@ void testTextContrast() {
   CHECK(contrast(theme::kTitleText, lightestUnderText) >= 3.0);
   CHECK(contrast(theme::kInk, theme::kSilver) >= 4.5);
   CHECK(contrast(theme::kInk, theme::kLeaf) >= 3.0);
-  // Label tombol (kInk) berdiri di atas gradasi gel. Dua ujung gradasi yang
-  // paling ekstrem harus tetap >= 4,5:1, baik di muka perak maupun
-  // muka limau:
-  //   kSilver: atas #EDF4F8 (10,60:1), bawah #BCCBD2 (7,07:1)
-  //   kLeaf:   atas #C4EDB5 (9,04:1), bawah #6CBC4F (5,02:1)
-  const Rgb silverTop = theme::lighten(theme::kSilver, 0.55f);
-  const Rgb silverBottom = theme::darken(theme::kSilver, 0.12f);
-  const Rgb leafTop = theme::lighten(theme::kLeaf, 0.55f);
-  const Rgb leafBottom = theme::darken(theme::kLeaf, 0.12f);
-  CHECK(contrast(theme::kInk, silverTop) >= 4.5);
-  CHECK(contrast(theme::kInk, silverBottom) >= 4.5);
-  CHECK(contrast(theme::kInk, leafTop) >= 4.5);
-  CHECK(contrast(theme::kInk, leafBottom) >= 4.5);
+  // Kontras label di atas gradasi gel diperiksa di testGlossFollowsPillCurve
+  // dan testGlossKeepsLabelContrastOnSilverFace, memakai warna yang
+  // benar-benar digambar (warna yang tercatat), bukan hasil hitungan ulang
+  // di sini.
 }
 
 // Dinding harus berbeda jelas dari lantai dan dari zona aman.
@@ -301,6 +292,25 @@ void testGlossFollowsPillCurve() {
   }
   CHECK_EQ(looseSpeculars, 0);
   CHECK(c.allInside(160, 60));
+  // Kontras label (kInk) di atas gradasi yang BENAR-BENAR digambar: warna
+  // yang tercatat, bukan warna yang dihitung ulang oleh tes. Muka limau
+  // (tombol difokuskan) punya ujung bawah gradasi paling gelap, jadi paling
+  // rawan.
+  CHECK(contrast(theme::kInk, g.color) >= 4.5);
+  CHECK(contrast(theme::kInk, g.color2) >= 4.5);
+}
+
+// Tombol tidak difokuskan (muka perak) memakai gradasi yang sama; label
+// kInk di atasnya juga harus tetap >= 4,5:1.
+void testGlossKeepsLabelContrastOnSilverFace() {
+  RecordingCanvas c;
+  theme::button(c, 10, 10, 140, 40, "Start", 20, false);
+  const auto gradients = c.roundGradients();
+  CHECK_EQ(gradients.size(), static_cast<std::size_t>(1));
+  if (gradients.empty()) return;
+  const RecordingCanvas::Call& g = gradients[0];
+  CHECK(contrast(theme::kInk, g.color) >= 4.5);
+  CHECK(contrast(theme::kInk, g.color2) >= 4.5);
 }
 
 // Tombol nonaktif tidak memakai gel sama sekali, jadi tetap terbaca sebagai
@@ -435,6 +445,7 @@ int main() {
   testTitleBarHasSquareBottomCorners();
   testTitleBarKeepsSideOutlines();
   testGlossFollowsPillCurve();
+  testGlossKeepsLabelContrastOnSilverFace();
   testDisabledButtonHasNoGloss();
   testDisabledButtonLabelReadable();
   testRgbHasDefaultOnEveryChannel();
