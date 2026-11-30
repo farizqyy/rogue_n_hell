@@ -34,6 +34,14 @@ struct AppContext {
 
   // Teks status musik untuk menu (kosong = tidak ditampilkan).
   std::string musicStatus;
+
+  // Draf menu: ditulis setiap perubahan supaya tidak hilang saat pindah layar.
+  std::string draftName = "";
+  std::string draftSeed = "";
+  Difficulty draftDifficulty = Difficulty::Normal;
+
+  // Pesan sekali pakai dari layar sebelumnya (mis. "Score saved: 1234").
+  std::string notice = "";
 };
 
 }  // namespace rogue

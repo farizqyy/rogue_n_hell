@@ -313,6 +313,57 @@ void testFieldsAreGlass() {
   CHECK(canvas.allInside(kW, kH));
 }
 
+// Draf nama/seed/kesulitan bertahan saat pindah ke Leaderboard lalu kembali.
+void testDraftSurvivesLeaderboardRoundTrip() {
+  Fixture fx;
+  { MenuScreen menu(fx.context);
+    menu.update(typed("Teach"));
+    tab(menu, 1);                       // ke Seed
+    menu.update(typed("42"));
+    tab(menu, 1);                       // ke Difficulty
+    menu.update(key(Key::Right));       // Hard
+    menu.update(key(Key::Enter));       // ke Start
+    CHECK_EQ(fx.context.draftName, std::string("Teach"));
+    CHECK_EQ(fx.context.draftSeed, std::string("42"));
+    CHECK(fx.context.draftDifficulty == Difficulty::Sulit); }
+  // Layar baru (setelah pindah ke Leaderboard dan kembali) memuat draf.
+  { MenuScreen again(fx.context);
+    RecordingCanvas canvas = render(again);
+    CHECK(canvas.hasText("Teach"));
+    CHECK(canvas.hasText("42")); }
+}
+
+// Enter dan karakter di frame yang sama: karakter masuk ke field yang fokus
+// ketika frame itu dimulai, bukan ke field berikutnya.
+void testTypedUsesFocusAtFrameStart() {
+  Fixture fx;
+  MenuScreen menu(fx.context);
+  InputFrame f;
+  f.pressed.push_back(Key::Enter);   // Name -> Seed
+  f.typed = std::string("7");
+  menu.update(f);
+  CHECK(render(menu).hasText("7"));       // karakter tetap di field Name
+  CHECK(fx.context.draftSeed.empty());   // seed tidak ikut terisi
+}
+
+// Layar pertama tidak menampilkan galat validasi sebelum ada input.
+void testNoValidationErrorBeforeInput() {
+  Fixture fx;
+  MenuScreen menu(fx.context);
+  RecordingCanvas canvas = render(menu);
+  CHECK(!canvas.hasText("Name must be at least 3 characters."));
+  CHECK(!hasRedStroke(canvas));
+}
+
+// Pesan sekali pakai dari layar sebelumnya tampil di menu lalu dibersihkan.
+void testNoticeShownOnce() {
+  Fixture fx;
+  fx.context.notice = "Score saved: 1234";
+  MenuScreen menu(fx.context);
+  CHECK(render(menu).hasText("Score saved: 1234"));
+  CHECK(fx.context.notice.empty());
+}
+
 }  // namespace
 
 int main() {
@@ -330,5 +381,9 @@ int main() {
   testMusicStatus();
   testThemedLook();
   testFieldsAreGlass();
+  testDraftSurvivesLeaderboardRoundTrip();
+  testTypedUsesFocusAtFrameStart();
+  testNoValidationErrorBeforeInput();
+  testNoticeShownOnce();
   return check_summary();
 }

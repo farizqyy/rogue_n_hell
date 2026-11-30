@@ -62,8 +62,12 @@ void centered(ICanvas& canvas, const std::string& s, int y, int size, Rgb color)
 
 MenuScreen::MenuScreen(AppContext& context)
     : context_(context),
-      name_(context.lastName),
-      difficulty_(static_cast<int>(context.lastDifficulty)) {
+      name_(context.draftName),
+      seed_(context.draftSeed),
+      notice_(context.notice),
+      difficulty_(static_cast<int>(context.draftDifficulty)) {
+  // Pesan dari layar sebelumnya dipakai sekali saja.
+  context_.notice.clear();
   reloadLeaderboard();
 }
 
@@ -90,12 +94,13 @@ void MenuScreen::moveFocus(int delta) {
   focus_ = order[static_cast<std::size_t>(((index + delta) % n + n) % n)];
 }
 
-void MenuScreen::type(char ch) {
-  if (focus_ == Focus::Name) {
+void MenuScreen::type(char ch, Focus target) {
+  if (target == Focus::Name) {
+    nameTouched_ = true;
     const bool ok = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
                     (ch >= '0' && ch <= '9') || ch == ' ';
     if (ok && name_.size() < kMaxNameChars) name_ += ch;
-  } else if (focus_ == Focus::Seed) {
+  } else if (target == Focus::Seed) {
     if (ch >= '0' && ch <= '9' && seed_.size() < kMaxSeedChars) seed_ += ch;
   }
 }
@@ -112,6 +117,9 @@ void MenuScreen::activate(Focus target) {
 }
 
 void MenuScreen::update(const InputFrame& input) {
+  // Fokus saat frame dimulai dipakai untuk apply karakter, supaya Enter dan
+  // ketikan di frame yang sama tidak mendarat di field yang salah.
+  const Focus focusAtStart = focus_;
   for (Key key : input.pressed) {
     switch (key) {
       case Key::Tab:
@@ -144,12 +152,15 @@ void MenuScreen::update(const InputFrame& input) {
     }
   }
 
-  for (char ch : input.typed) type(ch);
+  for (char ch : input.typed) type(ch, focusAtStart);
 
   if (input.clicked) {
     const int mx = input.mouseX;
     const int my = input.mouseY;
-    if (theme::inRect(mx, my, kFieldX, kNameY, kFieldW, kFieldH)) focus_ = Focus::Name;
+    if (theme::inRect(mx, my, kFieldX, kNameY, kFieldW, kFieldH)) {
+      focus_ = Focus::Name;
+      nameTouched_ = true;
+    }
     if (theme::inRect(mx, my, kFieldX, kSeedY, kFieldW, kFieldH)) focus_ = Focus::Seed;
     for (int i = 0; i < 3; ++i) {
       if (theme::inRect(mx, my, kFieldX + i * kLevelOptionW, kLevelY,
@@ -168,6 +179,14 @@ void MenuScreen::update(const InputFrame& input) {
       activate(Focus::Quit);
     }
   }
+
+  persistDraft();
+}
+
+void MenuScreen::persistDraft() const {
+  context_.draftName = name_;
+  context_.draftSeed = seed_;
+  context_.draftDifficulty = static_cast<Difficulty>(std::clamp(difficulty_, 0, 2));
 }
 
 std::string MenuScreen::validationMessage() const {
@@ -187,6 +206,7 @@ void MenuScreen::onStart() {
     context_.lastName = context_.controller.playerName();
     context_.lastDifficulty = difficulty;
     message_.clear();
+    persistDraft();
     context_.screens.go(ScreenId::Game);
   } catch (const GameException& error) {
     message_ = error.what();
@@ -250,14 +270,17 @@ void MenuScreen::draw(ICanvas& canvas) const {
                 selected ? ink : dim);
   }
 
+  // Galat validasi baru tampil setelah pemain menyentuh field Name, supaya
+  // layar pertama tidak terbaca sebagai pesan error. Pesan sistem (mis.
+  // leaderboard gagal dimuat) tetap tampil kapan saja.
   const std::string error = validationMessage().empty() ? message_ : validationMessage();
-  if (!error.empty()) {
+  if (!error.empty() && (nameTouched_ || !message_.empty())) {
     canvas.text(theme::fit(canvas, "! " + error, kSmallSize,
                            kBoardX - kLabelX - 20),
                 kLabelX, kErrorY, kSmallSize, red);
   }
 
-  if (!valid) {
+  if (!valid && nameTouched_) {
     canvas.strokeRoundRect(kButtonX - 2, kStartY - 2, kButtonW + 4,
                            kButtonH + 4, (kButtonH + 4) / 2.0f, red);
   }
@@ -291,7 +314,12 @@ void MenuScreen::draw(ICanvas& canvas) const {
   }
 
   if (!context_.musicStatus.empty()) {
-    centered(canvas, context_.musicStatus, kPanelY + kPanelH - 68, kSmallSize, dim);
+    centered(canvas, context_.musicStatus, kPanelY + kPanelH - 88, kSmallSize, dim);
+  }
+  // Pesan sekali pakai dari layar sebelumnya (mis. "Score saved: 1234").
+  // `centered` memotong teks panjang dengan theme::fit.
+  if (!notice_.empty()) {
+    centered(canvas, notice_, kPanelY + kPanelH - 64, kSmallSize, dim);
   }
   centered(canvas,
            "Tab/Arrows: focus  Left/Right: difficulty  Enter: select  Esc: quit",
