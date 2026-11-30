@@ -315,8 +315,11 @@ void MenuScreen::draw(ICanvas& canvas) const {
   // bersarang di dalam window menu.
   theme::panel(canvas, kBoardX, kBoardY, kBoardW, kBoardH);
   // Strip header gel: judul board tanpa chrome window kedua.
-  canvas.fillRoundRect(kBoardX + 2, kBoardY + 2, kBoardW - 4, 24,
-                       static_cast<float>(theme::kPanelRadius), theme::kAquaTop);
+  // Radius 6 (bukan kPanelRadius = 8) supaya busur sudut strip konsentris
+  // dengan sudut panel: strip di-inset 2 px, jadi 8 - 2 = 6 dan margin kaca
+  // yang terlihat seragam 2 px. Jangan diubah ke 8 tanpa menghitung ulang.
+  canvas.fillRoundRect(kBoardX + 2, kBoardY + 2, kBoardW - 4, 24, 6.0f,
+                       theme::kAquaTop);
   canvas.text("Leaderboard", kBoardX + 14, kBoardY + 6, kSmallSize, theme::kTitleText);
   const int boardInner = kBoardW - 2 * kBoardPadding;
   int by = kBoardY + 34;

@@ -517,18 +517,30 @@ void testLeaderboardPreviewIsNotNestedWindow() {
   CHECK_EQ(captions, 2);
   // Setiap baris daftar (1..5) mulai di bawah strip header dan tetap di dalam
   // panel, supaya perubahan tinggi baris tidak mendorong baris 5 keluar.
+  // Posisi absolutnya tidak dipatok (jarak antarbaris boleh berubah); yang
+  // dijamin hanya urutan ke bawah dan jarak yang seragam.
   const char* names[] = {"Sari", "Budi", "Ani", "Dewi", "Eko"};
+  std::vector<int> rowY;
   for (int i = 0; i < 5; ++i) {
     const std::string want = std::to_string(i + 1) + ". " + names[i];
     bool found = false;
     for (const auto& t : canvas.texts()) {
       if (t.text != want) continue;
       found = true;
-      CHECK_EQ(t.y, kBoardY + 34 + i * 28);
       CHECK(t.x >= kBoardX && t.x + t.w <= kBoardX + kBoardW);
       CHECK(t.y >= kBoardY + kBoardHeaderH && t.y + t.h <= kBoardY + kBoardH);
+      rowY.push_back(t.y);
     }
     CHECK(found);
+  }
+  CHECK_EQ(static_cast<int>(rowY.size()), 5);
+  if (rowY.size() == 5) {
+    const int pitch = rowY[1] - rowY[0];
+    CHECK(pitch > 0);
+    for (std::size_t i = 1; i < rowY.size(); ++i) {
+      CHECK(rowY[i] > rowY[i - 1]);          // berurutan ke bawah
+      CHECK_EQ(rowY[i] - rowY[i - 1], pitch); // jarak antarbaris seragam
+    }
   }
   // Hint "Top 5 ..." juga harus berada di dalam panel.
   bool hint = false;

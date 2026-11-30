@@ -44,9 +44,11 @@ Jelajahi lantai berbentuk labirin, hindari peluru, buka peti, dan turun lewat ta
 |---|---|
 | `W A S D` atau panah | Bergerak |
 | `1`–`9` | Pakai item pada slot tersebut |
-| `Esc` | Simpan skor lalu kembali ke menu |
+| `Esc` | Akhiri run lalu kembali ke menu |
 
 Di menu: ketik langsung di kolom Nama/Seed, `Tab` atau panah atas/bawah untuk pindah kolom, kiri/kanan untuk mengganti kesulitan, `Enter` untuk memilih tombol. Tombol juga bisa diklik dengan mouse.
+
+Di dalam permainan, `Esc` mengakhiri run dan kembali ke menu; skor run itu tetap dicatat dan hasil simpannya (skor tersimpan atau gagal) dilaporkan di menu. Di menu, `Esc` menutup aplikasi.
 
 - Nama: 3–16 karakter, hanya huruf, angka, dan spasi.
 - Seed: angka maksimal 9 digit; kosongkan untuk acak.
@@ -54,7 +56,7 @@ Di menu: ketik langsung di kolom Nama/Seed, `Tab` atau panah atas/bawah untuk pi
 - Inventory maksimal 9 item; bila penuh, peti tidak bisa dibuka.
 - Skor tersimpan di `scores.txt` pada direktori kerja.
 
-Tema tampilan: Frutiger Aero (langit cyan, pita rumput limau, kaca kilap, dan gel aqua) dengan bubble transparan di margin. Warna entitas ada di `src/ui/Palette.cpp`, widget kaca/gel di `src/ui/Theme.cpp`, dan teks memakai font Lato di `assets/fonts/` (fallback ke font raylib bila tidak ditemukan). Tes menjaga kontras teks, batas chroma, dan tata letak semua layar.
+Tema tampilan: Frutiger Aero — panel kaca dan kontrol gel, peta digosok sebagai akuarium (dinding gel, lantai bergrid bercahaya, gelembung naik melewati viewport, peluru seperti bola berkilau), kesulitan sebagai segmented control, dan blok statistik run di HUD. Warna teks UI dan warna entitas adalah dua set token terpisah: teks memakai `theme::kTextMuted` / `kTextDanger` / `kTextAccent` / `kTextDisabled`, sedangkan isi dunia memakai `theme::kWall` dan warna entitas di `src/ui/Palette.cpp`. Widget kaca/gel ada di `src/ui/Theme.cpp` dan teks memakai font Lato di `assets/fonts/` (fallback ke font raylib bila tidak ditemukan). Tes menjaga kontras teks, batas chroma, aturan bahwa label UI tidak boleh memakai warna entitas, dan tata letak semua layar.
 
 ## Build dan Jalankan
 
@@ -95,7 +97,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 Tidak perlu paket tambahan; raylib memakai OpenGL bawaan Windows. raylib dibangun tanpa modul audio bawaannya agar tidak bentrok dengan miniaudio.
 
-Jalankan executable dari root repo agar `assets/fonts/Lato-Regular.ttf` ditemukan. Bila file tidak ada, canvas otomatis memakai font default raylib tanpa crash.
+Jalankan executable dari root repo agar `assets/fonts/Lato-Regular.ttf` ditemukan, atau dari direktori lain: font dicari dari direktori kerja, dari `../assets/` dan `../../assets/`, lalu dari direktori executable lewat `GetApplicationDirectory()`, dan build CMake menyalin `assets/fonts/` ke samping executable. Bila file tidak ada, canvas otomatis memakai font default raylib tanpa crash.
 
 ## Audit Keamanan
 
@@ -108,12 +110,14 @@ Berjalan tanpa jendela dan memeriksa `scores.txt`:
 | Pemeriksaan | Isi |
 |---|---|
 | `score-path` | Berkas tidak ada atau berkas reguler; symlink dan direktori ditolak |
-| `score-format` | `FileScoreStore::load()` berhasil bila berkas ada |
+| `score-format` | `FileScoreStore::loadStrict()` berhasil bila berkas ada (mode ketat: berkas rusak tetap gagal) |
 | `score-permissions` | POSIX: tidak group/world writable; Windows: not applicable |
 | `input-validation` | Nama kosong dan seed non-angka ditolak |
 | `network-mode` | Lolos hanya bila `ROGUE_N_HELL_NETWORK` kosong atau `offline` |
 
 Kode keluar `0` bila semua lolos, `1` bila ada yang gagal. Audit bersifat offline: tidak ada layanan jaringan remote.
+
+Audit memakai mode pembacaan yang **ketat** (`loadStrict()`): satu baris rusak saja sudah menggagalkan `score-format`. Permainan sendiri memakai mode **toleran** (`load()`): baris yang tak terbaca dilewati, papan skor tetap jalan, dan hasil simpan skor dilaporkan di menu.
 
 ## CI Lintas Platform
 

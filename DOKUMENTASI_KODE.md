@@ -12,7 +12,7 @@ Dokumentasi ini menjelaskan arsitektur, model domain, alur runtime, penerapan OO
 | Jumlah layar | 4 (`Menu`, `Game`, `GameOver`, `Leaderboard`) |
 | Jumlah executable tes | 23 |
 | Namespace | `rogue` |
-| Terakhir diperbarui | 29 November 2026 |
+| Terakhir diperbarui | 30 November 2026 |
 
 ---
 
@@ -138,7 +138,7 @@ readInput()
 - `applyPending()` membuat layar baru di titik aman.
 - `retired_` menahan layar lama satu siklus agar aman ketika sebuah layar memanggil `go()` dari dalam `update()` sendiri.
 - Esc memanggil `IScreen::onEscape()` terlebih dahulu. Jika layar mengembalikan `true`, Esc dianggap ditangani; jika tidak, `context.quit` dipanggil.
-- `GameScreen::onEscape()` memanggil `GameController::giveUp()`, mencatat skor lewat `ScoreService`, lalu `screens.go(ScreenId::Menu)`. Jalur ini sama dengan `GameOverScreen` sehingga skor tidak tercatat dua kali.
+- `GameScreen::onEscape()` memanggil `GameController::giveUp()`, mencatat skor lewat `ScoreService`, lalu `screens.go(ScreenId::Menu)`. Jalur ini sama dengan `GameOverScreen` sehingga skor tidak tercatat dua kali. Hasil simpan (skor tersimpan atau gagal) dibawa ke menu lewat `AppContext::notice` supaya kegagalan tidak diam-diam.
 
 ### 4.3 `AppContext`
 
@@ -343,6 +343,7 @@ Pet Rock tidak bisa dilukai. Di layar, Pet Rock digambar terpisah di posisi body
 - `BulletField::advance()` memindahkan peluru dan membuang yang keluar peta atau masuk safe zone.
 - Peluru menembus tembok.
 - `removeHits(playerBody, kPlayerHitRadius)` memeriksa tabrakan dengan radius 0.25.
+- Tabrakan peluru dihitung dengan **menyapu** lintasan, bukan hanya memeriksa posisi akhir. Karena itu `Bullet` (`src/core/Bullet.hpp`) menyimpan `prev`, yaitu posisi sebelum frame terakhir; `removeHits()` menyapu segmen `prev -> pos` sehingga peluru yang melintas pemain di antara dua frame tetap mengenai. `BulletField::advance()` mengisi `prev` setiap kali maju.
 - Satu hit mengurangi HP sebesar damage acak 20.000–80.000 (`kBulletDamageMin`..`kBulletDamageMax`), mengurangi skor 10, memberi i-frame 0,35 detik, dan memancarkan `Attacked` beserta nilai damage.
 - `GameScreen::effectForDamage()` memetakan besar damage ke intensitas efek: shake 2–5 px, border 6–30 px, teks 26–44 px.
 - RNG damage terpisah (`damageRng_`) di-seed dari `runSeed_`, sehingga urutan acak status effect tidak berubah.
@@ -400,7 +401,7 @@ skor|nama|gelar
 
 - Menu memuat ulang board saat dibuat dan menampilkan 5 besar.
 - `LeaderboardScreen` memuat ulang board dan menampilkan 10 besar.
-- Berkas skor yang hilang dianggap kosong; berkas rusak melempar `ScoreFileException` dan ditampilkan sebagai pesan.
+- Berkas skor yang hilang dianggap kosong; berkas rusak **diabaikan** saat permainan (`load()` toleran) dan **ditolak** oleh audit (`loadStrict()`). Kegagalan yang tidak bisa ditoleransi (mis. berkas tidak bisa dibuka) melempar `ScoreFileException` dan ditampilkan sebagai pesan.
 
 ---
 
@@ -560,6 +561,34 @@ Handler UI sengaja tipis:
 - `GameOverScreen` memanggil `ScoreBoard` dan `TitleGenerator`, lalu berpindah layar.
 - `LeaderboardScreen` memuat `ScoreBoard` dan kembali ke menu lewat `ScreenManager`.
 
+### 10.5 Token Warna: Teks UI vs Entitas
+
+Warna teks UI dan warna entitas sengaja dipisah menjadi dua set token.
+
+| Token | Dipakai untuk |
+|---|---|
+| `theme::kTextMuted` | teks redup, caption, header tabel |
+| `theme::kTextDanger` | pesan galat dan penanda bahaya |
+| `theme::kTextAccent` | label aksen (`"Item:"`, `"Title:"`) |
+| `theme::kTextDisabled` | label tombol yang tidak aktif |
+| `theme::kWall`, `theme::kWallLight`, `theme::kWallDark` | blok dinding Aero: muka, kilau tepi atas, bayangan tepi bawah |
+| `theme::kFloor`, `theme::kFloorLine` | dasar lantai akuarium dan garis grid lantai |
+| `theme::kGameBubbleFill` | isi gelembung ambient yang naik di viewport |
+| `theme::kBulletShine` | kilau kecil pada bola peluru glossy |
+
+Alasannya:
+
+- Warna entitas (`src/ui/Palette.cpp`, `colorOf(ColorId)`) boleh berubah sewaktu-waktu dan tidak selalu kontras di atas kaca, sedangkan teks harus selalu **≥ 4,5:1** di atas permukaan tempatnya diletakkan. Karena itu label UI tidak boleh memakai `colorOf(...)`; ada guard di `tests/test_theme.cpp` yang menolak warna entitas pada label keempat layar.
+- `ColorId::Dim` dipetakan ke `theme::kWall` karena dinding Aero digambar sebagai blok gel: warna entitas itu dipakai untuk glyph dinding dan swatch legenda, jadi keduanya harus sama dengan dinding yang benar-benar tampil.
+- Token dinding/lantai (`kWall*`, `kFloor*`) tetap hidup di `Theme` meski isinya lebih dekat ke "dunia" daripada ke teks, karena dipakai bersama widget kaca pada viewport.
+
+### 10.6 Waktu Kanvas (`ICanvas::time()`)
+
+`ICanvas::time()` mengembalikan waktu berjalan dalam detik sejak aplikasi mulai. Gunanya satu: `GameScreen::drawBubbles()` menggeser gelembung yang naik melewati viewport, jadi gerakan latar terasa hidup tanpa menambah state di UI.
+
+- Method ini **tidak pure**: punya body default yang mengembalikan `0.0f`, sehingga implementasi lama (`RecordingCanvas` di `tests/`) tetap bisa dikompilasi tanpa perubahan dan tes tetap deterministik.
+- `RaylibCanvas` mengoverride-nya dan mengembalikan `GetTime()`.
+
 ---
 
 ## 11. Difficulty
@@ -587,11 +616,14 @@ Implementasi ada di `tuningFor()` (`GameController.cpp`) dan `BulletTuning` (`Bu
 `FileScoreStore`:
 
 - `load()` mengembalikan daftar kosong jika berkas belum ada.
+- `load()` bersifat **toleran**: baris yang tak terbaca dilewati, jadi papan skor tetap jalan meski satu entri rusak.
+- `loadStrict()` bersifat **ketat**: baris rusak langsung melempar `ScoreFileException`. Dipakai audit keamanan (`score-format`), sehingga berkas korup tetap menggagalkan pemeriksaan.
 - Baris kosong diabaikan.
 - Format setiap baris: `score|name|title`.
 - Nama/title yang memuat `|` atau line break ditolak saat menyimpan.
 - Skor harus bilangan bulat dengan maksimal 9 digit.
 - Kegagalan baca/tulis melempar `ScoreFileException`.
+- `save()` menulis dulu ke berkas sementara (`scores.txt.tmp`) lalu **mengganti** berkas asli dengan `rename`, jadi penulisan yang gagal tidak pernah memotong leaderboard lama. Bila `rename` langsung gagal (mis. berkas terkunci di Windows), target dipindah ke `scores.txt.bak`, `tmp` dipindahkan ke target, dan bila itu juga gagal isi `.bak` dikembalikan sehingga leaderboard lama tetap utuh.
 
 `ScoreBoard`:
 
@@ -607,7 +639,7 @@ Implementasi ada di `tuningFor()` (`GameController.cpp`) dan `BulletTuning` (`Bu
 | ID | Yang diperiksa |
 |---|---|
 | `score-path` | Berkas tidak ada atau berkas reguler; symlink dan direktori ditolak. |
-| `score-format` | `FileScoreStore::load()` berhasil bila berkas ada. |
+| `score-format` | `FileScoreStore::loadStrict()` berhasil bila berkas ada; mode ketat, jadi berkas korup tetap gagal. |
 | `score-permissions` | POSIX: tidak group/world writable. Windows: `not applicable`. |
 | `input-validation` | `InputValidator` menolak nama kosong dan seed non-angka, serta menerima input valid. |
 | `network-mode` | Lolos hanya bila `ROGUE_N_HELL_NETWORK` kosong atau `offline`. |
