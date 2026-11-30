@@ -174,6 +174,41 @@ void testStatValuesShareOneColumn() {
   for (int r : rights) CHECK(r == rights[0]);
 }
 
+// Tujuh achievement terbuka tidak boleh membuat statistik keluar dari panel kiri.
+void testAchievementOverflowStaysInPanel() {
+  MemoryStore store;
+  Fixture fx(store);
+  for (int i = 0; i < 7; ++i) {
+    fx.achievements.push_back(std::make_unique<AlwaysUnlocked>());
+    fx.achievements.back()->onEvent(GameEvent{EventType::Attacked, "", 0});
+  }
+  GameOverScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+  constexpr int kPanelBottom = 22 + 500;  // kPanelY + kPanelH
+  constexpr int kButtonTop = 560;         // tombol di bawah panel, dikecualikan
+  int outside = 0;
+  for (const auto& t : canvas.texts()) {
+    if (t.x >= 580 || t.y >= kButtonTop || t.text.empty()) continue;  // hanya panel kiri
+    if (t.y + t.h > kPanelBottom) ++outside;
+  }
+  CHECK_EQ(outside, 0);
+  CHECK(canvas.hasText("(+2 more)"));  // 7 terbuka, 5 tampil
+  CHECK(canvas.hasText("Steps"));
+  CHECK(canvas.hasText("Distance (fake m)"));
+  CHECK(canvas.hasText("Times hit a wall"));
+  std::vector<int> rights;
+  for (const auto& t : canvas.texts()) {
+    if (t.x >= 580 || t.text.empty()) continue;
+    bool digits = true;
+    for (char ch : t.text)
+      if (ch < '0' || ch > '9') digits = false;
+    if (digits) rights.push_back(t.x + t.w);
+  }
+  CHECK(rights.size() >= 3);
+  for (int r : rights) CHECK(r == rights[0]);
+  CHECK(canvas.allInside(kW, kH));
+}
+
 void testButtons() {
   {
     MemoryStore store;
@@ -283,6 +318,7 @@ int main() {
   testScoreSavedExactlyOnce();
   testAchievementsAndStats();
   testStatValuesShareOneColumn();
+  testAchievementOverflowStaysInPanel();
   testButtons();
   testFullBoardFits();
   testBoardKeepsScoreWithWideFont();

@@ -33,7 +33,10 @@ constexpr int kMenuX = 490;
 // Kolom nilai statistik: nilai rata kanan di sini, label rata kiri di kLeftX + 20.
 constexpr int kStatValueX = kLeftX + 320;
 // Batas achievement yang digambar; sisanya diringkas menjadi "(+N more)".
-constexpr std::size_t kMaxAchievementRows = 6;
+// Angkanya 5, bukan 6: baris ringkasan ikut menghabiskan anggaran tinggi panel.
+// Dengan 5 baris + 1 ringkasan, baris statistik terakhir berakhir di y = 510,
+// masih di dalam panel (bawah 522); dengan 6 + 1 akan keluar sampai y = 536.
+constexpr std::size_t kMaxAchievementRows = 5;
 
 // Satu baris label + nilai; nilai dirapatkan ke kanan pada kolom kStatValueX.
 void drawRow(ICanvas& canvas, int x, int y, const std::string& label, const std::string& value,
