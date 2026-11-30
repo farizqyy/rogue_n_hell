@@ -39,10 +39,13 @@ constexpr int kMapX = 16;
 constexpr int kMapY = 16;
 constexpr int kMapW = kViewW * kTile;
 constexpr int kMapH = kViewH * kTile;
-// Panel "Status" di kanan peta: isi panel tidak boleh keluar kotaknya.
-constexpr int kHudX = 584;
-constexpr int kHudW = 360;
-constexpr int kHudBottom = 497;
+
+// Geometri panel "Status" diambil dari GameScreen (satu sumber kebenaran),
+// jadi tes ikut bergerak kalau panelnya diubah.
+constexpr int kHudX = GameScreen::kHudPanelX;
+constexpr int kHudW = GameScreen::kHudPanelW;
+constexpr int kHudTop = GameScreen::kHudPanelY;
+constexpr int kHudBottom = GameScreen::kHudPanelY + GameScreen::kHudPanelH;
 
 // Semua yang dibutuhkan sebuah GameScreen, dimiliki satu tempat.
 struct Fixture {
@@ -95,6 +98,50 @@ RecordingCanvas render(const GameScreen& screen) {
   RecordingCanvas canvas;
   screen.draw(canvas);
   return canvas;
+}
+
+// Teks dengan isi PERSIS. hasText() mencari substring, jadi "Steps 1" ikut
+// cocok dengan "Steps 12" dan nilai yang salah bisa lolos tanpa ketahuan.
+bool hasExactText(const RecordingCanvas& canvas, const std::string& s) {
+  for (const auto& t : canvas.texts())
+    if (t.text == s) return true;
+  return false;
+}
+
+// Kotak piksel satu petak peta, dipotong di tepi panel seperti
+// GameScreen::drawCellClipped.
+struct TileBox {
+  int x, y, w, h;
+};
+
+TileBox tileBox(int x, int y) {
+  const int left = std::max(x, kMapX);
+  const int top = std::max(y, kMapY);
+  const int right = std::min(x + kTile, kMapX + kMapW);
+  const int bottom = std::min(y + kTile, kMapY + kMapH);
+  return TileBox{left, top, right - left, bottom - top};
+}
+
+bool matchesBox(const RecordingCanvas::Call& c, const TileBox& box) {
+  return c.x == box.x && c.y == box.y && c.w == box.w && c.h == box.h;
+}
+
+bool matchesAnyBox(const RecordingCanvas::Call& c,
+                   const std::vector<TileBox>& boxes) {
+  for (const TileBox& box : boxes)
+    if (matchesBox(c, box)) return true;
+  return false;
+}
+
+// Teks yang diawali awalan tertentu (mis. " [9] " atau "Steps ").
+bool findTextWithPrefix(const RecordingCanvas& canvas, const std::string& prefix,
+                        RecordingCanvas::Call* out) {
+  for (const auto& t : canvas.texts()) {
+    if (t.text.rfind(prefix, 0) != 0) continue;
+    if (out) *out = t;
+    return true;
+  }
+  return false;
 }
 
 // (a) Tembok = persegi penuh 32x32 berwarna Dim, tanpa teks '#'.
@@ -270,11 +317,13 @@ void testHudShowsRunStats() {
   }
   const RecordingCanvas canvas = render(game);
   CHECK(fx.stats.get("langkah") > 0);
-  CHECK(canvas.hasText("Steps " + std::to_string(fx.stats.get("langkah"))));
-  CHECK(canvas.hasText("Distance (fake m) " +
-                       std::to_string(fx.stats.get("meter_fiktif"))));
-  CHECK(canvas.hasText("Times hit a wall " +
-                       std::to_string(fx.stats.get("tabrak_tembok"))));
+  // Perbandingan PERSIS: hasText() mencari substring, jadi "Steps 1" ikut
+  // cocok dengan "Steps 12" dan nilai yang salah bisa lolos.
+  CHECK(hasExactText(canvas, "Steps " + std::to_string(fx.stats.get("langkah"))));
+  CHECK(hasExactText(canvas, "Distance (fake m) " +
+                           std::to_string(fx.stats.get("meter_fiktif"))));
+  CHECK(hasExactText(canvas, "Times hit a wall " +
+                           std::to_string(fx.stats.get("tabrak_tembok"))));
 }
 
 // Kasus terburuk: tas berisi 9 item. Isi panel Status tidak boleh keluar
@@ -287,27 +336,81 @@ void testHudWorstCaseStaysInsidePanel() {
   GameScreen game(fx.context);
   const RecordingCanvas canvas = render(game);
 
+  // Sembilan item benar-benar digambar, bukan hanya disiapkan di tas.
+  CHECK(canvas.hasText("[9]"));
   CHECK(canvas.allInside(kW, kH));
-  int hudTexts = 0;
+
+  // Teks milik panel Status: kolom x di dalam panel dan baris y di atas
+  // panel log. Teks peta (x < 584) dan log/legenda (y >= 508) tidak ikut.
+  // Kriteria ini berdasarkan identitas teks, bukan tumpang tindih kotak:
+  // teks yang meluber keluar panel tetap ikut diperiksa.
+  std::vector<RecordingCanvas::Call> hudTexts;
   for (const auto& t : canvas.texts()) {
-    // Teks yang menabrak kotak panel Status (584..944, 15..497) harus
-    // berada sepenuhnya di dalamnya. Teks peta, log, dan legenda tidak
-    // menabrak panel jadi tidak ikut diperiksa.
-    const bool overlapsHud = t.x + t.w > kHudX && t.x < kHudX + kHudW &&
-                             t.y + t.h > kMapY - 1 && t.y < kHudBottom;
-    if (!overlapsHud) continue;
-    ++hudTexts;
+    if (t.x < kHudX || t.x >= kHudX + kHudW) continue;
+    if (t.y >= GameScreen::kLogTextY) continue;
+    hudTexts.push_back(t);
     CHECK(t.x >= kHudX);
     CHECK(t.x + t.w <= kHudX + kHudW);
-    CHECK(t.y >= kMapY - 1);
+    CHECK(t.y >= kHudTop);
     CHECK(t.y + t.h <= kHudBottom);
   }
-  CHECK(hudTexts > 0);
+  // Tiga baris statistik: harus ada, dan kotaknya dicek langsung dari
+  // isinya (bukan dari saringan di atas), supaya blok yang bergeser keluar
+  // panel tetap tertangkap.
+  //
+  // "Ditemukan" dihitung dari teks stat yang tercakup saringan identitas
+  // panel di atas, jadi CHECK-nya tidak bisa lolos hampa: kalau blok
+  // statistik bergeser keluar panel (mis. ke bawah melewati batas log),
+  // hitungannya turun dan tes gagal.
+  int statRowsCovered = 0;
+  const char* labels[] = {"Steps ", "Distance (fake m) ", "Times hit a wall "};
+  for (const char* label : labels) {
+    int found = 0;
+    for (const auto& t : canvas.texts()) {
+      if (t.text.rfind(label, 0) != 0) continue;  // awalan label
+      ++found;
+      CHECK(t.x >= kHudX);
+      CHECK(t.x + t.w <= kHudX + kHudW);
+      CHECK(t.y >= kHudTop);
+      CHECK(t.y + t.h <= kHudBottom);
+      // Baris statistik harus ikut tercakup saringan identitas di atas.
+      bool covered = false;
+      for (const auto& h : hudTexts)
+        if (h.text == t.text && h.y == t.y) covered = true;
+      CHECK(covered);
+      if (covered) ++statRowsCovered;
+    }
+    CHECK_EQ(found, 1);
+  }
+  CHECK_EQ(statRowsCovered, 3);
 
-  // Statistik run tetap ada di kasus terburuk.
-  CHECK(canvas.hasText("Steps"));
-  CHECK(canvas.hasText("Distance (fake m)"));
-  CHECK(canvas.hasText("Times hit a wall"));
+  // Jarak di sekitar blok statistik: pemisah minimal 6 px di bawah item
+  // terakhir dan minimal 4 px di atas baris statistik pertama.
+  std::vector<RecordingCanvas::Call> separators;
+  for (const auto& c : canvas.calls) {
+    if (c.kind != RecordingCanvas::Kind::Fill) continue;
+    if (!(c.color == theme::kSilverDark)) continue;
+    if (c.x < kHudX) continue;  // hanya pemisah di dalam panel Status
+    separators.push_back(c);
+  }
+  CHECK_EQ(separators.size(), 1);
+  if (separators.size() != 1) return;
+  const RecordingCanvas::Call& sep = separators.front();
+  // Pemisah juga harus berada di dalam panel Status.
+  CHECK(sep.x >= kHudX);
+  CHECK(sep.x + sep.w <= kHudX + kHudW);
+  CHECK(sep.y >= kHudTop);
+  CHECK(sep.y + sep.h <= kHudBottom);
+
+  RecordingCanvas::Call lastItem{};
+  RecordingCanvas::Call firstStat{};
+  const bool haveItem = findTextWithPrefix(canvas, " [9] ", &lastItem);
+  const bool haveStat = findTextWithPrefix(canvas, "Steps ", &firstStat);
+  CHECK(haveItem);
+  CHECK(haveStat);
+  if (!haveItem || !haveStat) return;
+  CHECK(sep.y - (lastItem.y + lastItem.h) >= 6);
+  CHECK(firstStat.y - (sep.y + sep.h) >= 4);
 }
 
 // (d) Legenda memuat entri tetap; simbol bahaya berwarna merah.
@@ -359,28 +462,87 @@ void testAeroSurfaceDetails() {
 // Dinding peta memakai warna dinding Aero, bukan abu-batu lama. Setiap muka
 // dinding (petak 32x32) harus memakai token kWall; satu petak yang kembali
 // ke warna lama saja sudah cukup untuk menggagalkan tes ini.
+//
+// Petak zona aman dikeluarkan lewat JENIS PETAKnya (dari viewport), bukan
+// lewat warna gambarnya: dinding yang salah warna tidak boleh lolos hanya
+// karena warnanya kebetulan sama dengan warna zona aman.
 void testMapWallsUseAeroWallColor() {
   Fixture fx;
+  // Seed dengan ruang loot supaya petak zona aman terlihat di viewport.
+  fx.controller.startRun("Tester", "1", Difficulty::Mudah);
+  const Dungeon& dungeon = fx.controller.dungeon();
+  const std::optional<Pos> loot = dungeon.lootCenter();
+  CHECK(loot.has_value());
+  if (!loot) return;
+  fx.me().setPos(*loot);
   GameScreen game(fx.context);
   const RecordingCanvas canvas = render(game);
-  int faces = 0;
+
+  // Viewport yang digambar GameScreen (tanpa guncangan, jadi kamera sama
+  // dengan cameraOrigin).
+  const Vec2 camera = cameraOrigin(fx.controller, kViewW, kViewH);
+  const Pos origin{static_cast<int>(std::floor(camera.x)),
+                   static_cast<int>(std::floor(camera.y))};
+  const auto grid =
+      buildViewportAt(fx.controller, origin, kViewW + 1, kViewH + 1);
+  std::vector<TileBox> walls;
+  std::vector<TileBox> safes;
+  for (int row = 0; row <= kViewH; ++row) {
+    for (int col = 0; col <= kViewW; ++col) {
+      const Cell& cell = grid[static_cast<std::size_t>(row)]
+                                   [static_cast<std::size_t>(col)];
+      const float worldX = static_cast<float>(origin.x + col);
+      const float worldY = static_cast<float>(origin.y + row);
+      const int x =
+          kMapX + static_cast<int>(std::lround((worldX - camera.x) * kTile));
+      const int y =
+          kMapY + static_cast<int>(std::lround((worldY - camera.y) * kTile));
+      const TileBox box = tileBox(x, y);
+      if (box.w <= 0 || box.h <= 0) continue;
+      if (cell.glyph == '#') {
+        walls.push_back(box);
+      } else if (cell.glyph == ' ' && cell.color == ColorId::DarkGreen) {
+        // Zona aman (ruang loot): ditandai dari Tile::isSafe di dungeon.
+        safes.push_back(box);
+      }
+    }
+  }
+  CHECK(!walls.empty());
+  CHECK(!safes.empty());
+
+  // Setiap petak dinding digambar dengan token kWall.
+  for (const TileBox& box : walls) {
+    bool sawWall = false;
+    for (const auto& c : canvas.calls) {
+      if (c.kind != RecordingCanvas::Kind::Fill) continue;
+      if (!matchesBox(c, box)) continue;
+      if (c.color == theme::kWall) sawWall = true;
+    }
+    CHECK(sawWall);
+  }
+
+  // Setiap petak zona aman digambar dengan warna zonanya sendiri, jadi
+  // petak itu bukan dinding dan boleh berbeda warna.
+  for (const TileBox& box : safes) {
+    bool sawSafe = false;
+    for (const auto& c : canvas.calls) {
+      if (c.kind != RecordingCanvas::Kind::Fill) continue;
+      if (!matchesBox(c, box)) continue;
+      if (c.color == colorOf(ColorId::DarkGreen)) sawSafe = true;
+    }
+    CHECK(sawSafe);
+  }
+
+  // Tidak ada petak selebar tile besides dinding dan zona aman yang memakai
+  // warna lain: warna entitas di peta berarti ada dinding yang salah warna.
   for (const auto& c : canvas.calls) {
     if (c.kind != RecordingCanvas::Kind::Fill) continue;
     if (c.w != kTile) continue;  // hanya petak selebar satu tile
     if (c.y < kMapY || c.y + c.h > kMapY + kMapH) continue;  // hanya panel peta
-    if (c.color == colorOf(ColorId::DarkGreen)) continue;  // petak zona aman
-    if (c.h == kTile) {
-      // Muka dinding penuh: harus token dinding Aero.
-      ++faces;
-      CHECK(c.color == theme::kWall);
-    } else {
-      // Rim spekular, bayangan bawah, dan petak terpotong juga warna
-      // dinding, bukan warna entitas.
-      CHECK(c.color == theme::kWall || c.color == theme::kWallLight ||
-            c.color == theme::kWallDark);
-    }
+    if (matchesAnyBox(c, safes)) continue;  // zona aman, bukan dinding
+    CHECK(c.color == theme::kWall || c.color == theme::kWallLight ||
+          c.color == theme::kWallDark);
   }
-  CHECK(faces > 0);
 }
 
 // Gelembung di viewport mengikuti waktu: waktu berbeda menghasilkan

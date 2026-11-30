@@ -30,10 +30,8 @@ constexpr std::size_t kMaxHudItems = 9;  // tombol 1-9
 
 constexpr int kMapX = 16;
 constexpr int kMapY = 16;
-constexpr int kHudX = 584;
-constexpr int kHudW = 360;
 constexpr int kHudLine = 26;
-constexpr int kLogY = 508;
+constexpr int kLogY = GameScreen::kLogTextY;
 constexpr int kLogLine = 20;
 constexpr int kLegendY = 596;
 constexpr int kLegendRow = 24;
@@ -44,11 +42,24 @@ constexpr int kGlyphSize = 30;
 constexpr int kTextSize = 18;
 constexpr int kSmallSize = 16;
 
+// Geometri panel Status diambil dari GameScreen supaya gambar dan tes memakai
+// satu sumber kebenaran. ASSERT di bawah menjaga agar tetap selaras dengan
+// geometri peta.
+constexpr int kHudX = GameScreen::kHudPanelX;
+constexpr int kHudY = GameScreen::kHudPanelY;
+constexpr int kHudW = GameScreen::kHudPanelW;
+constexpr int kHudH = GameScreen::kHudPanelH;
+
 // Blok statistik run di dasar panel Status: jarak antarbaris dan jarak ke
 // tepi bawah panel. Bloknya ditempel ke dasar panel, bukan ke daftar item,
 // supaya posisinya tetap saat pemain menambah item.
+//
+// Ruang di bawah daftar item pada kasus terburuk (9 item, daftar item
+// berakhir di y 431) hanya 66 px, jadi jaraknya dipilih pas: 6 px dari item
+// terakhir ke pemisah, 4 px dari pemisah ke baris pertama, dan 3 px di bawah
+// baris terakhir sebelum tepi panel (y 497).
 constexpr int kStatRowH = 18;
-constexpr int kStatBottomPad = 5;
+constexpr int kStatBottomPad = 3;
 constexpr int kStatSepGap = 5;
 
 // Efek umpan balik saat kena damage.
@@ -80,11 +91,15 @@ Rgb ink() { return colorOf(ColorId::Default); }
 
 constexpr int kMapW = kViewW * kTile;
 constexpr int kMapH = kViewH * kTile;
-constexpr int kHudH = kMapH + 2;
 constexpr int kLogPanelY = 500;
 constexpr int kLogPanelH = 88;
 constexpr int kLegendPanelY = 592;
 constexpr int kLegendPanelH = 54;
+
+// Panel Status menempel di peta: satu piksel di atas dan setinggi peta.
+static_assert(kHudY == kMapY - 1, "panel Status harus mulai satu piksel di atas peta");
+static_assert(kHudH == kMapH + 2, "tinggi panel Status harus sama dengan tinggi peta");
+static_assert(kHudX + kHudW <= kWindowW, "panel Status harus muat di dalam jendela");
 
 // Satu petak peta pada (x, y) berukuran 32 px, dipotong ke panel peta.
 // Petak di tepi bisa hanya terlihat sebagian saat kamera pecahan.
@@ -519,9 +534,11 @@ void GameScreen::drawHud(ICanvas& canvas) const {
   // sama dengan layar Game Over. Bloknya ditempel ke dasar panel sehingga
   // tetap muat walau tas berisi 9 item.
   const int statTop =
-      kMapY - 1 + kHudH - kStatBottomPad - kSmallSize - 2 * kStatRowH;
-  canvas.line(innerX, statTop - kStatSepGap, innerX + innerW,
-              statTop - kStatSepGap, 1.0f, theme::kGlassBottom);
+      kHudY + kHudH - kStatBottomPad - kSmallSize - 2 * kStatRowH;
+  // Garis pemisah: hairline 1 px memakai kSilverDark, warna outline yang sama
+  // dengan gauge dan tombol. kGlassBottom terlalu mirip dengan badan kaca
+  // (1,16:1) sehingga pemisah tidak terbaca sama sekali.
+  canvas.fillRect(innerX, statTop - kStatSepGap, innerW, 1, theme::kSilverDark);
   drawRunStats(canvas, innerX, statTop, innerW);
 }
 

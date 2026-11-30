@@ -25,6 +25,15 @@ class GameScreen : public IScreen {
   // Lama pesan galat tetap tampil (detik).
   static constexpr float kMessageSeconds = 1.5f;
 
+  // Geometri panel "Status" di kanan peta dan baris log di bawahnya.
+  // Diekspos supaya tes memakai angka yang sama dengan yang digambar, bukan
+  // salinan yang bisa basi.
+  static constexpr int kHudPanelX = 584;
+  static constexpr int kHudPanelY = 15;
+  static constexpr int kHudPanelW = 360;
+  static constexpr int kHudPanelH = 482;
+  static constexpr int kLogTextY = 508;
+
   explicit GameScreen(AppContext& context);
 
   // Pemetaan damage (kBulletDamageMin..Max) ke intensitas efek. Murni agar
