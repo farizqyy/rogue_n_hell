@@ -222,24 +222,60 @@ void testTitleBarHasSquareBottomCorners() {
   CHECK(band);
 }
 
+// Pita dasar menutup outline bar di sisi bawah, jadi sisi kiri dan kanan
+// outline harus digambar ulang sebagai dua garis vertikal kAquaDeep.
+void testTitleBarKeepsSideOutlines() {
+  RecordingCanvas c;
+  theme::window(c, 100, 50, 300, 200, "Status");
+  const int bandTop = 50 + theme::kTitleBarH - theme::kPanelRadius;  // 68
+  const int bandBottom = 50 + theme::kTitleBarH - 1;                // 75
+  // RecordingCanvas mencatat garis dengan bantalan 1 px di sekelilingnya,
+  // jadi kolom garis = kolom-tercatat + lebar/2.
+  int left = 0;
+  int right = 0;
+  for (const auto& k : c.calls) {
+    if (k.kind != RecordingCanvas::Kind::Line) continue;
+    if (!(k.color == theme::kAquaDeep)) continue;
+    // Garis vertikal: lebarnya 1 px (+ bantalan), bukan selebar bar.
+    if (k.w > 2) continue;
+    // Vertikalnya harus membentang dari baris paling atas pita sampai baris
+    // paling bawah bar.
+    if (k.y > bandTop) continue;
+    if (k.y + k.h - 1 < bandBottom) continue;
+    const int column = k.x + k.w / 2;
+    if (column == 100 + 1) ++left;
+    if (column == 100 + 300 - 1) ++right;
+  }
+  CHECK_EQ(left, 1);
+  CHECK_EQ(right, 1);
+}
+
 // Kilau tombol tidak boleh keluar dari pil: tidak ada gradien yang mulai
 // kurang dari radius dari tepi kiri, dan specular tidak lebih lebar dari
 // permukaan.
 void testGlossStaysInsidePill() {
   RecordingCanvas c;
   theme::button(c, 10, 10, 140, 40, "Start", 20, true);
+  // Radius pil tombol: min(h/2, w/2) = min(20, 70) = 20.
+  const int inset = 20;
+  const int pillLeft = 10 + inset;        // 30
+  const int pillRight = 10 + 140 - inset;  // 130
   for (const auto& k : c.calls) {
     if (k.kind != RecordingCanvas::Kind::Gradient) continue;
-    CHECK(k.x >= 10 + 20 - 1);   // radius pil = h/2 = 20
-    CHECK(k.x + k.w <= 10 + 140 - 19);
+    CHECK(k.x >= pillLeft);
+    CHECK(k.x + k.w <= pillRight);
   }
-  // Kilau specular juga tidak boleh melewati siluet pil.
+  // Kilau specular juga tidak boleh melewati siluet pil: panasnya harus
+  // berada di dalam rentang-x pil, bukan sekadar di dalam kotak tombol.
+  int speculars = 0;
   for (const auto& k : c.calls) {
     if (k.kind != RecordingCanvas::Kind::RoundFill) continue;
     if (!(k.color == theme::kSpecular)) continue;
-    CHECK(k.x >= 10);
-    CHECK(k.x + k.w <= 10 + 140);
+    ++speculars;
+    CHECK(k.x >= pillLeft);
+    CHECK(k.x + k.w <= pillRight);
   }
+  CHECK(speculars > 0);  // pemeriksaan tidak boleh vakum
 }
 
 // Label tombol disabled harus terbaca: kTextDisabled di atas kSilver >= 4,5.
@@ -266,11 +302,17 @@ void testRgbHasDefaultOnEveryChannel() {
   CHECK_EQ(static_cast<int>(c.a), 255);
 }
 
-// Warna entitas (Dim/Red/Yellow) hanya boleh muncul pada glyph yang
-// memang entitas: petak peta, Pet Rock, pemain, dan legenda.
+// Semua warna entitas (ColorId selain Default) dilarang jadi warna label UI.
+// ColorId::Default adalah tinta utama dan memang dipakai label biasa, jadi
+// dikecualikan. Teks label harus memakai token tema, bukan warna entitas.
+// Daftar warna entitas diambil dari kAllColors di atas supaya warna baru
+// otomatis ikut diawasi begitu ColorId-nya ditambahkan ke sana.
 bool isEntityColour(Rgb c) {
-  return c == colorOf(ColorId::Dim) || c == colorOf(ColorId::Red) ||
-         c == colorOf(ColorId::Yellow);
+  for (ColorId id : kAllColors) {
+    if (id == ColorId::Default) continue;
+    if (c == colorOf(id)) return true;
+  }
+  return false;
 }
 
 // Glyph yang diizinkan memakai warna entitas: '@' pemain, 'o' Pet Rock,
@@ -358,6 +400,7 @@ int main() {
   testBackground();
   testWindow();
   testTitleBarHasSquareBottomCorners();
+  testTitleBarKeepsSideOutlines();
   testGlossStaysInsidePill();
   testDisabledButtonLabelReadable();
   testRgbHasDefaultOnEveryChannel();
