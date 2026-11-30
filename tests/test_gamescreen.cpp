@@ -39,6 +39,10 @@ constexpr int kMapX = 16;
 constexpr int kMapY = 16;
 constexpr int kMapW = kViewW * kTile;
 constexpr int kMapH = kViewH * kTile;
+// Panel "Status" di kanan peta: isi panel tidak boleh keluar kotaknya.
+constexpr int kHudX = 584;
+constexpr int kHudW = 360;
+constexpr int kHudBottom = 497;
 
 // Semua yang dibutuhkan sebuah GameScreen, dimiliki satu tempat.
 struct Fixture {
@@ -253,6 +257,59 @@ void testHudShowsFullInventory() {
   CHECK(canvas.allInside(kW, kH));
 }
 
+// Panel HUD menampilkan statistik run: data yang biasanya baru bisa dilihat
+// setelah run berakhir.
+void testHudShowsRunStats() {
+  Fixture fx;
+  fx.controller.addObserver(&fx.stats);
+  GameScreen game(fx.context);
+  // Gerakkan pemain supaya penghitung langkah, meter, dan tabrakan terisi.
+  const float dirs[] = {1.0f, -1.0f, 0.0f, 0.0f};
+  for (int i = 0; i < 12; ++i) {
+    game.update(held(dirs[i % 4], dirs[(i / 2) % 4], 0.1f));
+  }
+  const RecordingCanvas canvas = render(game);
+  CHECK(fx.stats.get("langkah") > 0);
+  CHECK(canvas.hasText("Steps " + std::to_string(fx.stats.get("langkah"))));
+  CHECK(canvas.hasText("Distance (fake m) " +
+                       std::to_string(fx.stats.get("meter_fiktif"))));
+  CHECK(canvas.hasText("Times hit a wall " +
+                       std::to_string(fx.stats.get("tabrak_tembok"))));
+}
+
+// Kasus terburuk: tas berisi 9 item. Isi panel Status tidak boleh keluar
+// dari panel maupun jendela, dan blok statistik tetap tampil.
+void testHudWorstCaseStaysInsidePanel() {
+  Fixture fx;
+  while (fx.me().inventory().size() < 9) {
+    fx.me().inventory().push_back(std::make_shared<Potion>());
+  }
+  GameScreen game(fx.context);
+  const RecordingCanvas canvas = render(game);
+
+  CHECK(canvas.allInside(kW, kH));
+  int hudTexts = 0;
+  for (const auto& t : canvas.texts()) {
+    // Teks yang menabrak kotak panel Status (584..944, 15..497) harus
+    // berada sepenuhnya di dalamnya. Teks peta, log, dan legenda tidak
+    // menabrak panel jadi tidak ikut diperiksa.
+    const bool overlapsHud = t.x + t.w > kHudX && t.x < kHudX + kHudW &&
+                             t.y + t.h > kMapY - 1 && t.y < kHudBottom;
+    if (!overlapsHud) continue;
+    ++hudTexts;
+    CHECK(t.x >= kHudX);
+    CHECK(t.x + t.w <= kHudX + kHudW);
+    CHECK(t.y >= kMapY - 1);
+    CHECK(t.y + t.h <= kHudBottom);
+  }
+  CHECK(hudTexts > 0);
+
+  // Statistik run tetap ada di kasus terburuk.
+  CHECK(canvas.hasText("Steps"));
+  CHECK(canvas.hasText("Distance (fake m)"));
+  CHECK(canvas.hasText("Times hit a wall"));
+}
+
 // (d) Legenda memuat entri tetap; simbol bahaya berwarna merah.
 void testLegend() {
   Fixture fx;
@@ -299,15 +356,31 @@ void testAeroSurfaceDetails() {
   CHECK(canvas.allInside(kW, kH));
 }
 
-// Dinding peta memakai warna dinding Aero, bukan abu-batu lama.
+// Dinding peta memakai warna dinding Aero, bukan abu-batu lama. Setiap muka
+// dinding (petak 32x32) harus memakai token kWall; satu petak yang kembali
+// ke warna lama saja sudah cukup untuk menggagalkan tes ini.
 void testMapWallsUseAeroWallColor() {
   Fixture fx;
   GameScreen game(fx.context);
   const RecordingCanvas canvas = render(game);
-  bool wall = false;
-  for (const auto& c : canvas.calls)
-    if (c.kind == RecordingCanvas::Kind::Fill && c.color == theme::kWall) wall = true;
-  CHECK(wall);
+  int faces = 0;
+  for (const auto& c : canvas.calls) {
+    if (c.kind != RecordingCanvas::Kind::Fill) continue;
+    if (c.w != kTile) continue;  // hanya petak selebar satu tile
+    if (c.y < kMapY || c.y + c.h > kMapY + kMapH) continue;  // hanya panel peta
+    if (c.color == colorOf(ColorId::DarkGreen)) continue;  // petak zona aman
+    if (c.h == kTile) {
+      // Muka dinding penuh: harus token dinding Aero.
+      ++faces;
+      CHECK(c.color == theme::kWall);
+    } else {
+      // Rim spekular, bayangan bawah, dan petak terpotong juga warna
+      // dinding, bukan warna entitas.
+      CHECK(c.color == theme::kWall || c.color == theme::kWallLight ||
+            c.color == theme::kWallDark);
+    }
+  }
+  CHECK(faces > 0);
 }
 
 // Gelembung di viewport mengikuti waktu: waktu berbeda menghasilkan
@@ -384,7 +457,8 @@ void testFloorGridStaysInsideViewport() {
   CHECK(shifted.allInside(kW, kH));
 }
 
-// Angka damage dilapisi pelat kaca supaya tetap terbaca di atas dinding.
+// Angka damage dilapisi pelat kaca yang benar-benar memuat teksnya: pelat
+// harus menutupi seluruh kotak teks angka, bukan sekadar ada di layar.
 void testDamagePopupHasBackingPlate() {
   Fixture fx;
   GameScreen game(fx.context);
@@ -392,20 +466,32 @@ void testDamagePopupHasBackingPlate() {
   game.update(held(0, 0, 0.016f));
 
   const RecordingCanvas canvas = render(game);
-  bool plate = false;
-  for (const auto& r : canvas.calls) {
-    if (r.kind != RecordingCanvas::Kind::RoundFill) continue;
-    // Pelat=kaca setengah transparan; panel biasa memakai kaca pekat.
-    if (r.color.r != theme::kGlass.r || r.color.g != theme::kGlass.g ||
-        r.color.b != theme::kGlass.b) {
-      continue;
+  bool foundText = false;
+  for (const auto& t : canvas.texts()) {
+    // Angka damage: token bahaya dan diawali tanda minus.
+    if (!(t.color == theme::kTextDanger) || t.text.size() < 2) continue;
+    if (t.text[0] != '-') continue;
+    foundText = true;
+
+    bool plate = false;
+    for (const auto& r : canvas.calls) {
+      if (r.kind != RecordingCanvas::Kind::RoundFill) continue;
+      // Pelat = kaca setengah transparan; panel biasa memakai kaca pekat.
+      if (r.color.r != theme::kGlass.r || r.color.g != theme::kGlass.g ||
+          r.color.b != theme::kGlass.b) {
+        continue;
+      }
+      if (r.color.a == 255) continue;
+      // Pelat harus memuat kotak teks angka dari kiri, kanan, atas, bawah.
+      if (r.x > t.x || r.y > t.y) continue;
+      if (r.x + r.w < t.x + t.w || r.y + r.h < t.y + t.h) continue;
+      plate = true;
+      CHECK(r.x >= 0 && r.y >= 0);
+      CHECK(r.x + r.w <= kW && r.y + r.h <= kH);
     }
-    if (r.color.a == 255) continue;
-    plate = true;
-    CHECK(r.x >= 0 && r.y >= 0);
-    CHECK(r.x + r.w <= kW && r.y + r.h <= kH);
+    CHECK(plate);
   }
-  CHECK(plate);
+  CHECK(foundText);
   CHECK(canvas.allInside(kW, kH));
 }
 
@@ -641,6 +727,8 @@ int main() {
   testFractionalCameraStaysInsidePanel();
   testPetRockUsesBodyPosition();
   testHudShowsFullInventory();
+  testHudShowsRunStats();
+  testHudWorstCaseStaysInsidePanel();
   testLegend();
   testAeroSurfaceDetails();
   testMapWallsUseAeroWallColor();

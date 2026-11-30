@@ -47,6 +47,7 @@ class GameScreen : public IScreen {
   void drawPetRock(ICanvas& canvas) const;
   void drawPlayer(ICanvas& canvas) const;
   void drawHud(ICanvas& canvas) const;
+  void drawRunStats(ICanvas& canvas, int x, int y, int w) const;
   void drawLog(ICanvas& canvas) const;
   void drawLegend(ICanvas& canvas) const;
 

@@ -10,6 +10,7 @@
 #include "core/Exceptions.hpp"
 #include "core/PetRock.hpp"
 #include "core/Player.hpp"
+#include "core/StatsTracker.hpp"
 #include "core/Types.hpp"
 #include "ui/BulletSprite.hpp"
 #include "ui/Palette.hpp"
@@ -42,6 +43,13 @@ constexpr int kWindowH = 680;
 constexpr int kGlyphSize = 30;
 constexpr int kTextSize = 18;
 constexpr int kSmallSize = 16;
+
+// Blok statistik run di dasar panel Status: jarak antarbaris dan jarak ke
+// tepi bawah panel. Bloknya ditempel ke dasar panel, bukan ke daftar item,
+// supaya posisinya tetap saat pemain menambah item.
+constexpr int kStatRowH = 18;
+constexpr int kStatBottomPad = 5;
+constexpr int kStatSepGap = 5;
 
 // Efek umpan balik saat kena damage.
 constexpr float kShakeSeconds = 0.30f;
@@ -95,9 +103,10 @@ void drawCellClipped(ICanvas& canvas, int x, int y, char glyph, ColorId color,
     const int tileH = bottom - top;
     canvas.fillRect(left, top, tileW, tileH, base);
     if (!safe) {
-      // Muka gel: muka atas lebih terang, dasar lebih pekat.
+      // Muka gel: muka atas sedikit lebih gelap dari rim spekular, jadi
+      // rim 2 px di atasnya terbaca sebagai kilau, bukan warna yang sama.
       canvas.gradientRect(left, top, tileW, std::min(tileH, 14),
-                          theme::kWallLight, base);
+                          theme::darken(theme::kWallLight, 0.25f), base);
       // Rim spekular di atas dan inner shadow di bawah.
       canvas.fillRect(left, top, tileW, std::min(2, tileH), theme::kWallLight);
       canvas.fillRect(left, bottom - std::min(3, tileH), tileW,
@@ -361,8 +370,12 @@ void GameScreen::drawBubbles(ICanvas& canvas) const {
     const float phase = static_cast<float>(i) * 0.618f;  // sebarkan gelembung
     const float speed = 12.0f + static_cast<float>(i % 3) * 6.0f;
     const float y = kMapY + span - std::fmod(t * speed + phase * 97.0f, span);
-    const float x = static_cast<float>(kMapX) +
-                    std::fmod(phase * 311.0f, static_cast<float>(kMapW));
+    // Posisi dasar gelembung; drift horizontal pelan membuat gelembung
+    // tidak selalu naik di lajur vertikal yang sama.
+    const float baseX =
+        static_cast<float>(kMapX) +
+        std::fmod(phase * 311.0f, static_cast<float>(kMapW));
+    const float x = baseX + std::sin(t * 0.45f + phase * 6.28f) * 14.0f;
     const float r = 3.0f + std::fmod(phase * 53.0f, 4.0f);
     // Radius terekam pembulatan ke atas, jadi dijepit memakai radius itu.
     const float edge = static_cast<float>(std::ceil(r));
@@ -500,6 +513,35 @@ void GameScreen::drawHud(ICanvas& canvas) const {
     canvas.text(theme::fit(canvas, " [" + std::to_string(i + 1) + "] " + items[i], kTextSize, innerW),
                 innerX, y, kTextSize, ink());
     y += kHudLine;
+  }
+
+  // Statistik run: mengisi rongga bawah panel Status dan memberi info yang
+  // sama dengan layar Game Over. Bloknya ditempel ke dasar panel sehingga
+  // tetap muat walau tas berisi 9 item.
+  const int statTop =
+      kMapY - 1 + kHudH - kStatBottomPad - kSmallSize - 2 * kStatRowH;
+  canvas.line(innerX, statTop - kStatSepGap, innerX + innerW,
+              statTop - kStatSepGap, 1.0f, theme::kGlassBottom);
+  drawRunStats(canvas, innerX, statTop, innerW);
+}
+
+// Statistik run dibaca apa adanya dari StatsTracker; labelnya sama dengan
+// layar Game Over supaya kedua layar memakai istilah yang sama.
+void GameScreen::drawRunStats(ICanvas& canvas, int x, int y, int w) const {
+  const StatsTracker& stats = context_.stats;
+  const struct {
+    const char* label;
+    const char* key;
+  } rows[] = {{"Steps", "langkah"},
+               {"Distance (fake m)", "meter_fiktif"},
+               {"Times hit a wall", "tabrak_tembok"}};
+  int rowY = y;
+  for (const auto& row : rows) {
+    const std::string text =
+        std::string(row.label) + " " + std::to_string(stats.get(row.key));
+    canvas.text(theme::fit(canvas, text, kSmallSize, w), x, rowY, kSmallSize,
+                theme::kTextMuted);
+    rowY += kStatRowH;
   }
 }
 
