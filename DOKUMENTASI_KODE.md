@@ -526,7 +526,7 @@ Catatan kejujuran untuk pemeriksaan:
 ### 10.1 Interface Utama
 
 - `IScreen` — `update(InputFrame)`, `draw(ICanvas)`, `onEscape()`.
-- `ICanvas` — `fillRect`, `strokeRect`, `fillRoundRect`, `strokeRoundRect`, `fillCircle`, `strokeCircle`, `line`, `gradientRect`, `bevelRect`, `text`, `textWidth`, dan `time` (detik sejak aplikasi mulai; default 0 supaya kanvas uji deterministik). `Rgb` membawa alpha (default 255) untuk kaca, bayangan, dan bubble.
+- `ICanvas` — `fillRect`, `strokeRect`, `fillRoundRect`, `strokeRoundRect`, `fillCircle`, `strokeCircle`, `line`, `gradientRect`, `gradientRoundRect`, `bevelRect`, `text`, `textWidth`, dan `time` (detik sejak aplikasi mulai; default 0 supaya kanvas uji deterministik). `Rgb` membawa alpha (default 255) untuk kaca, bayangan, dan bubble.
 - `InputFrame` — tombol yang ditekan, karakter yang diketik, klik mouse, `dt`, dan vektor gerak.
 
 ### 10.2 Implementasi
@@ -540,7 +540,7 @@ Catatan kejujuran untuk pemeriksaan:
 | `Palette` | Menerjemahkan `ColorId` menjadi `Rgb` (biru laut, limau, tinta samudra). |
 | `Viewport` | Menyusun grid `Cell` dari dungeon dan kamera pecahan. |
 
-Lapisan Aero disusun dari bawah ke atas: gradasi langit penuh, pita rumput dan bubble transparan, panel kaca dengan kilau/spekular, lalu kontrol gel (title bar, tombol, field, gauge). Karena `ICanvas` tidak punya blur, bayangan lembut dan transparansi dibuat dari beberapa rect/rounded-rect ber-alpha. Font Lato dimuat dengan `LoadFontEx` + mipmap; bila aset hilang, `RaylibCanvas` kembali ke `DrawText` bawaan raylib.
+Lapisan Aero disusun dari bawah ke atas: gradasi langit penuh, pita rumput dan bubble transparan, panel kaca dengan kilau/spekular, lalu kontrol gel (title bar, tombol, field, gauge). Karena `ICanvas` tidak punya blur, bayangan lembut dan transparansi dibuat dari beberapa rect/rounded-rect ber-alpha. Kilau gel pada tombol dan chip kesulitan memakai `gradientRoundRect`: satu gradasi vertikal yang dipotong mengikuti kurva pil (di raylib: pita horizontal + scissor), sehingga kilau tidak pernah berupa persegi di dalam pil maupun garis putih lepas. Font Lato dimuat dengan `LoadFontEx` + mipmap; bila aset hilang, `RaylibCanvas` kembali ke `DrawText` bawaan raylib.
 
 ### 10.3 Layar
 

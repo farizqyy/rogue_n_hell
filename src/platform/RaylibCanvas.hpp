@@ -31,6 +31,8 @@ class RaylibCanvas : public ICanvas {
   void strokeCircle(int cx, int cy, float radius, Rgb color) override;
   void line(int x1, int y1, int x2, int y2, float thick, Rgb color) override;
   void gradientRect(int x, int y, int w, int h, Rgb top, Rgb bottom) override;
+  void gradientRoundRect(int x, int y, int w, int h, float radius, Rgb top,
+                         Rgb bottom) override;
   void bevelRect(int x, int y, int w, int h, Rgb face, Rgb light, Rgb dark) override;
   void text(const std::string& s, int x, int y, int size, Rgb color) override;
   int textWidth(const std::string& s, int size) const override;

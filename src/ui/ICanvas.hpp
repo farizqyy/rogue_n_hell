@@ -31,6 +31,10 @@ class ICanvas {
   virtual void line(int x1, int y1, int x2, int y2, float thick, Rgb color) = 0;
   // Gradasi vertikal: baris atas berwarna `top`, baris bawah `bottom` (efek kilap).
   virtual void gradientRect(int x, int y, int w, int h, Rgb top, Rgb bottom) = 0;
+  // Kotak bersudut tumpul dengan gradasi vertikal; gradasi mengikuti kurva
+  // sudut, bukan persegi di dalam pil.
+  virtual void gradientRoundRect(int x, int y, int w, int h, float radius,
+                                Rgb top, Rgb bottom) = 0;
   // Kotak timbul (bevel): isi `face`, tepi atas/kiri `light`, tepi bawah/kanan `dark`.
   virtual void bevelRect(int x, int y, int w, int h, Rgb face, Rgb light, Rgb dark) = 0;
   // (x, y) = pojok kiri atas teks.

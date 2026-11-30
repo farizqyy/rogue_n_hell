@@ -198,26 +198,12 @@ void window(ICanvas& canvas, int x, int y, int w, int h, const std::string& titl
 
 void gloss(ICanvas& canvas, int x, int y, int w, int h, Rgb face) {
   if (w <= 8 || h <= 4) return;
-  // Kilau mengikuti pil: sisakan radius di kedua sisi supaya tidak ada
-  // bahu terang di luar silhouette.
   const float radius = std::min(static_cast<float>(h) / 2.0f,
                                 static_cast<float>(w) / 2.0f);
-  const int inset = std::max(1, static_cast<int>(std::lround(radius)));
-  const int innerW = w - 2 * inset;
-  if (innerW <= 0) return;
-  const int topH = std::max(1, (h - 2) / 2);
-  canvas.gradientRect(x + inset, y + 1, innerW, topH, lighten(face, 0.55f), face);
-
-  const int bottomY = y + 1 + topH;
-  const int bottomH = h - 2 - topH;
-  if (bottomH > 0) {
-    canvas.gradientRect(x + inset, bottomY, innerW, bottomH, darken(face, 0.18f),
-                        lighten(face, 0.28f));
-  }
-  const int shineW = innerW - 2 * inset;
-  if (shineW > 0) {
-    canvas.fillRoundRect(x + 2 * inset, y + 1, shineW, 2, 1.0f, kSpecular);
-  }
+  // Gel Aero: satu gradasi vertikal yang mengikuti kurva pil, jadi tidak ada
+  // sambungan di ujung. Kilau crisp digantikan oleh ujung gradasi yang terang.
+  canvas.gradientRoundRect(x, y, w, h, radius, lighten(face, 0.55f),
+                            darken(face, 0.12f));
 }
 
 void button(ICanvas& canvas, int x, int y, int w, int h, const std::string& label,

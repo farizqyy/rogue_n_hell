@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -106,6 +107,33 @@ void RaylibCanvas::line(int x1, int y1, int x2, int y2, float thick,
 
 void RaylibCanvas::gradientRect(int x, int y, int w, int h, Rgb top, Rgb bottom) {
   DrawRectangleGradientV(x, y, w, h, toColor(top), toColor(bottom));
+}
+
+void RaylibCanvas::gradientRoundRect(int x, int y, int w, int h, float radius,
+                                     Rgb top, Rgb bottom) {
+  if (w <= 0 || h <= 0) return;
+  const Rectangle rec{static_cast<float>(x), static_cast<float>(y),
+                      static_cast<float>(w), static_cast<float>(h)};
+  const float roundness = roundnessFor(w, h, radius);
+  // Pita horizontal: tiap pita digambar sebagai rounded rect yang dipotong
+  // scissor, sehingga gradasi mengikuti kurva sudut. Batas pita dibagi rata
+  // supaya tidak ada sambungan di tengah pil.
+  constexpr int kBands = 16;
+  for (int i = 0; i < kBands; ++i) {
+    const int by = y + (h * i) / kBands;
+    const int bh = (h * (i + 1)) / kBands - (h * i) / kBands;
+    if (bh <= 0) continue;
+    const float t = (static_cast<float>(i) + 0.5f) / static_cast<float>(kBands);
+    const auto mix = [t](std::uint8_t a, std::uint8_t b) {
+      return static_cast<std::uint8_t>(std::lround(
+          static_cast<float>(a) + (static_cast<float>(b) - static_cast<float>(a)) * t));
+    };
+    const Rgb c{mix(top.r, bottom.r), mix(top.g, bottom.g), mix(top.b, bottom.b),
+                top.a};
+    BeginScissorMode(x, by, w, bh);
+    DrawRectangleRounded(rec, roundness, 12, toColor(c));
+    EndScissorMode();
+  }
 }
 
 void RaylibCanvas::bevelRect(int x, int y, int w, int h, Rgb face, Rgb light, Rgb dark) {

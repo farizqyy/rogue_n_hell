@@ -130,6 +130,29 @@ void testRecordingCanvas() {
   CHECK(!fancy.allInside(44, 35));
 }
 
+// Gradasi pada bentuk bersudut tumpul: satu call membawa kotak, radius, dan
+// dua warna ujung gradasi.
+void testRoundGradientPrimitive() {
+  RecordingCanvas canvas;
+  const Rgb top{240, 248, 252};
+  const Rgb bottom{180, 200, 210};
+  canvas.gradientRoundRect(30, 40, 120, 36, 18.0f, top, bottom);
+
+  const auto gradients = canvas.roundGradients();
+  CHECK_EQ(gradients.size(), static_cast<std::size_t>(1));
+  if (gradients.empty()) return;
+  const RecordingCanvas::Call& g = gradients[0];
+  CHECK(g.kind == RecordingCanvas::Kind::RoundGradient);
+  CHECK_EQ(g.x, 30);
+  CHECK_EQ(g.y, 40);
+  CHECK_EQ(g.w, 120);
+  CHECK_EQ(g.h, 36);
+  CHECK(g.radius == 18.0f);
+  CHECK(g.color == top);
+  CHECK(g.color2 == bottom);
+  CHECK(canvas.allInside(200, 100));
+}
+
 }  // namespace
 
 int main() {
@@ -139,5 +162,6 @@ int main() {
   testFontAsset();
   testAeroPrimitives();
   testRecordingCanvas();
+  testRoundGradientPrimitive();
   return check_summary();
 }

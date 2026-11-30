@@ -459,23 +459,38 @@ void testDifficultyChipSegmentedContract() {
   CHECK(focused.allInside(kW, kH));
 }
 
-// Kilau specular chip terpilih harus benar-benar digambar: chip 80 px
-// menyisakan ruang setelah radius pil dikurangi di kedua sisi.
-void testSelectedChipHasSpecularHighlight() {
+// Kilau chip terpilih sekarang berupa gradasi yang mengikuti kurva pil:
+// satu gradasi utuh persis di kotak chip (bukan tambal di dalam dan bukan
+// dash putih lepas).
+void testSelectedChipHasShapeAwareGloss() {
   Fixture fx;
   MenuScreen menu(fx.context);
   RecordingCanvas canvas = render(menu);
   const int index = selectedDifficulty(canvas);
   CHECK(index >= 0);
   const int left = kChipX + index * kChipStride;
-  bool specular = false;
-  for (const auto& c : canvas.calls)
-    if (c.kind == RecordingCanvas::Kind::RoundFill &&
-        c.color == theme::kSpecular && c.x >= left &&
-        c.x + c.w <= left + kChipW && c.y >= kChipY &&
-        c.y + c.h <= kChipY + kChipH)
-      specular = true;
-  CHECK(specular);
+  bool gloss = false;
+  for (const auto& c : canvas.roundGradients()) {
+    if (c.x != left || c.y != kChipY || c.w != kChipW || c.h != kChipH) continue;
+    gloss = true;
+    // Radius pil chip = setengah tinggi chip.
+    CHECK(c.radius == kChipH / 2.0f);
+    // Gradasi jalan dari terang ke gelap.
+    CHECK(!(c.color == c.color2));
+  }
+  CHECK(gloss);
+  // Dash specular lepas sudah dihapus dari dalam chip (kilau panel dan
+  // title bar memang tetap pakai garis specular, jadi yang diperiksa hanya
+  // area chip terpilih).
+  int looseSpeculars = 0;
+  for (const auto& c : canvas.calls) {
+    if (c.kind != RecordingCanvas::Kind::RoundFill) continue;
+    if (!(c.color == theme::kSpecular)) continue;
+    if (c.x < left || c.x + c.w > left + kChipW) continue;
+    if (c.y < kChipY || c.y + c.h > kChipY + kChipH) continue;
+    ++looseSpeculars;
+  }
+  CHECK_EQ(looseSpeculars, 0);
 }
 
 // Pratinjau leaderboard bukan window bersarang: hanya satu bar judul Aqua,
@@ -683,7 +698,7 @@ int main() {
   testThemedLook();
   testAllDifficultyOptionsHaveChips();
   testDifficultyChipSegmentedContract();
-  testSelectedChipHasSpecularHighlight();
+  testSelectedChipHasShapeAwareGloss();
   testLeaderboardPreviewIsNotNestedWindow();
   testFieldsAreGlass();
   testDraftSurvivesLeaderboardRoundTrip();

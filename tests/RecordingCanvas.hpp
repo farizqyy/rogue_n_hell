@@ -22,15 +22,16 @@ class RecordingCanvas : public ICanvas {
     Line,
     Text,
     Gradient,
-    Bevel
+    Bevel,
+    RoundGradient
   };
 
   struct Call {
     Kind kind;
     int x, y, w, h;  // untuk Text: w = textWidth, h = size
     std::string text;
-    Rgb color;   // Gradient: warna atas; Bevel: warna muka
-    Rgb color2;  // Gradient: warna bawah; Bevel: warna sisi gelap
+    Rgb color;   // Gradient/RoundGradient: warna atas; Bevel: warna muka
+    Rgb color2;  // Gradient/RoundGradient: warna bawah; Bevel: warna sisi gelap
     float radius = 0.0f;
   };
 
@@ -72,6 +73,10 @@ class RecordingCanvas : public ICanvas {
   void gradientRect(int x, int y, int w, int h, Rgb top, Rgb bottom) override {
     calls.push_back({Kind::Gradient, x, y, w, h, "", top, bottom});
   }
+  void gradientRoundRect(int x, int y, int w, int h, float radius, Rgb top,
+                         Rgb bottom) override {
+    calls.push_back({Kind::RoundGradient, x, y, w, h, "", top, bottom, radius});
+  }
   void bevelRect(int x, int y, int w, int h, Rgb face, Rgb light,
                  Rgb dark) override {
     (void)light;
@@ -104,6 +109,13 @@ class RecordingCanvas : public ICanvas {
     std::vector<Call> out;
     for (const Call& c : calls)
       if (c.kind == Kind::RoundStroke && c.color == color) out.push_back(c);
+    return out;
+  }
+  // Gradasi pada bentuk bersudut tumpul: satu call = satu gradasi utuh.
+  std::vector<Call> roundGradients() const {
+    std::vector<Call> out;
+    for (const Call& c : calls)
+      if (c.kind == Kind::RoundGradient) out.push_back(c);
     return out;
   }
   std::vector<Call> circles(Rgb color) const {
