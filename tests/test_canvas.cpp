@@ -44,10 +44,17 @@ void testBulletSpriteKeepsWallBackground() {
   drawBulletSprite(canvas, 116, 116, colorOf(ColorId::Default),
                    colorOf(ColorId::Red));
   CHECK_EQ(canvas.rects(wall).size(), static_cast<std::size_t>(1));
-  const auto red = canvas.rects(colorOf(ColorId::Red));
+  // Peluru Aero digambar sebagai bola glossy: isi merah berupa lingkaran
+  // di dalam petak dinding, bukan persegi yang menindih dinding.
+  const auto red = canvas.circles(colorOf(ColorId::Red));
   CHECK_EQ(red.size(), static_cast<std::size_t>(1));
   CHECK(red[0].x > 100 && red[0].x + red[0].w < 132);
   CHECK(red[0].y > 100 && red[0].y + red[0].h < 132);
+  // Kilau putih di kiri atas bola.
+  const auto shine = canvas.circles(Rgb{255, 255, 255, 190});
+  CHECK_EQ(shine.size(), static_cast<std::size_t>(1));
+  CHECK(shine[0].x + shine[0].w / 2 < red[0].x + red[0].w / 2);
+  CHECK(shine[0].y + shine[0].h / 2 < red[0].y + red[0].h / 2);
 }
 
 void testFontAsset() {

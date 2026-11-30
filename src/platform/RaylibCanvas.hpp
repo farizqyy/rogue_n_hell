@@ -28,6 +28,8 @@ class RaylibCanvas : public ICanvas {
   void bevelRect(int x, int y, int w, int h, Rgb face, Rgb light, Rgb dark) override;
   void text(const std::string& s, int x, int y, int size, Rgb color) override;
   int textWidth(const std::string& s, int size) const override;
+  // Waktu sejak aplikasi mulai (raylib), dipakai animasi gelembung.
+  float time() const override;
 
  private:
   float spacingFor(int size) const;

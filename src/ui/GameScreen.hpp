@@ -42,6 +42,7 @@ class GameScreen : public IScreen {
   Vec2 cameraForDraw() const;
   void drawHitOverlay(ICanvas& canvas) const;
   void drawMap(ICanvas& canvas) const;
+  void drawBubbles(ICanvas& canvas) const;
   void drawBullets(ICanvas& canvas) const;
   void drawPetRock(ICanvas& canvas) const;
   void drawPlayer(ICanvas& canvas) const;

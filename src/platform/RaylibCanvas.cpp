@@ -125,4 +125,6 @@ int RaylibCanvas::textWidth(const std::string& s, int size) const {
   return MeasureText(s.c_str(), size);
 }
 
+float RaylibCanvas::time() const { return GetTime(); }
+
 }  // namespace rogue

@@ -42,6 +42,10 @@ extern const Rgb kWall;       // muka dinding
 extern const Rgb kWallLight;  // kilau tepi atas dinding
 extern const Rgb kWallDark;   // bayangan tepi bawah dinding
 
+// Token warna LANTAI peta: dasar akuarium dan garis grid-nya.
+extern const Rgb kFloor;      // dasar lantai kaca biru
+extern const Rgb kFloorLine;  // garis grid lantai
+
 bool inRect(int px, int py, int x, int y, int w, int h);
 
 // Memotong teks (dengan "...") agar muat dalam maxWidth piksel.

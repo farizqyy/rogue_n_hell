@@ -80,6 +80,8 @@ class RecordingCanvas : public ICanvas {
   int textWidth(const std::string& s, int) const override {
     return charWidth * static_cast<int>(s.size());
   }
+  // Jam palsu: tes bisa mengatur waktu untuk memeriksa animasi.
+  float time() const override { return timeValue; }
 
   bool hasText(const std::string& s) const {
     return std::any_of(calls.begin(), calls.end(), [&](const Call& c) {
@@ -126,6 +128,8 @@ class RecordingCanvas : public ICanvas {
   std::vector<Call> calls;
   // Lebar per karakter; raylib asli sekitar 12-16 px pada ukuran 20.
   int charWidth = 8;
+  // Waktu simulasi (detik) untuk kanvas uji.
+  float timeValue = 0.0f;
 };
 
 }  // namespace rogue

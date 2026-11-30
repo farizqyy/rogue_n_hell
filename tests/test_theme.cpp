@@ -90,7 +90,7 @@ void testNoNeon() {
       theme::kShadow,       theme::kSpecular,
       theme::kTextMuted,    theme::kTextDanger, theme::kTextAccent,
       theme::kTextDisabled, theme::kWall,       theme::kWallLight,
-      theme::kWallDark};
+      theme::kWallDark,     theme::kFloor,      theme::kFloorLine};
   for (const Rgb& c : chrome) CHECK(chroma(c) <= 140);
 }
 
@@ -134,9 +134,14 @@ void testTextContrast() {
 // Dinding harus berbeda jelas dari lantai dan dari zona aman.
 void testWallContrast() {
   CHECK(contrast(theme::kWall, theme::kGlass) >= 2.0);
+  // Lantai peta kini kFloor (dasar akuarium), bukan kGlass panel.
+  CHECK(contrast(theme::kWall, theme::kFloor) >= 2.0);
   CHECK(contrast(theme::kWall, colorOf(ColorId::DarkGreen)) >= 2.0);
   CHECK(contrast(theme::kWallLight, theme::kWall) >= 1.2);
   CHECK(contrast(theme::kWallDark, theme::kWall) >= 1.2);
+  // Garis grid harus terlihat di atas lantai, tapi tetap menyatu dengannya.
+  CHECK(contrast(theme::kFloorLine, theme::kFloor) >= 1.05);
+  CHECK(contrast(theme::kFloorLine, theme::kFloor) <= 1.6);
 }
 
 // Entitas tetap berbeda satu sama lain dan dari latar peta.

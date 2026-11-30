@@ -36,6 +36,9 @@ class ICanvas {
   // (x, y) = pojok kiri atas teks.
   virtual void text(const std::string& s, int x, int y, int size, Rgb color) = 0;
   virtual int textWidth(const std::string& s, int size) const = 0;
+  // Waktu berjalan dalam detik sejak aplikasi mulai. Default 0 supaya
+  // kanvas uji tetap deterministik.
+  virtual float time() const { return 0.0f; }
 };
 
 }  // namespace rogue

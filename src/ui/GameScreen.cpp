@@ -89,16 +89,20 @@ void drawCellClipped(ICanvas& canvas, int x, int y, char glyph, ColorId color,
   if (left >= right || top >= bottom) return;
 
   if (glyph == '#' || (glyph == ' ' && color == ColorId::DarkGreen)) {
-    const Rgb base = colorOf(color);
+    const bool safe = (glyph == ' ' && color == ColorId::DarkGreen);
+    const Rgb base = safe ? colorOf(color) : theme::kWall;
     const int tileW = right - left;
     const int tileH = bottom - top;
     canvas.fillRect(left, top, tileW, tileH, base);
-    canvas.fillRect(left, top, tileW, std::min(3, tileH),
-                    theme::lighten(base, 0.35f));
-    canvas.fillRect(left, top, std::min(2, tileW), tileH,
-                    theme::lighten(base, 0.12f));
-    canvas.fillRect(left, bottom - std::min(2, tileH), tileW,
-                    std::min(2, tileH), theme::darken(base, 0.22f));
+    if (!safe) {
+      // Muka gel: muka atas lebih terang, dasar lebih pekat.
+      canvas.gradientRect(left, top, tileW, std::min(tileH, 14),
+                          theme::kWallLight, base);
+      // Rim spekular di atas dan inner shadow di bawah.
+      canvas.fillRect(left, top, tileW, std::min(2, tileH), theme::kWallLight);
+      canvas.fillRect(left, bottom - std::min(3, tileH), tileW,
+                      std::min(3, tileH), theme::kWallDark);
+    }
     return;
   }
   // Glyph tidak bisa dipotong: gambar hanya bila petaknya utuh di panel.
@@ -290,6 +294,17 @@ void GameScreen::drawHitOverlay(ICanvas& canvas) const {
   const int x = std::clamp(cx - w / 2, 0, kWindowW - w);
   const int y = std::clamp(baseY - popupSize_ / 2 - rise, 0,
                            kWindowH - popupSize_);
+  // Pelat kaca di belakang angka: di atas dinding gelap angka kTextDanger
+  // nyaris tak terlihat, jadi diberi dasar kaca semi transparan.
+  const int plateX = std::max(0, x - 4);
+  const int plateRight = std::min(kWindowW, x + w + 4);
+  const int plateY = std::max(0, y - 2);
+  const int plateBottom = std::min(kWindowH, y + popupSize_ + 2);
+  if (plateRight > plateX && plateBottom > plateY) {
+    canvas.fillRoundRect(plateX, plateY, plateRight - plateX,
+                         plateBottom - plateY, 4.0f,
+                         Rgb{theme::kGlass.r, theme::kGlass.g, theme::kGlass.b, 230});
+  }
   canvas.text(text, x, y, popupSize_, theme::kTextDanger);
 }
 
@@ -300,7 +315,23 @@ void GameScreen::drawMap(ICanvas& canvas) const {
   // Satu petak ekstra di tiap sisi menutup bagian yang terpotong kamera pecahan.
   const auto grid =
       buildViewportAt(context_.controller, origin, kViewW + 1, kViewH + 1);
-  theme::viewport(canvas, kMapX, kMapY, kMapW, kMapH);  // lantai: kaca terang
+  theme::viewport(canvas, kMapX, kMapY, kMapW, kMapH);  // lantai: kaca biru
+
+  // Grid lantai: satu garis setiap petak. Garis digambar pada koordinat
+  // dunia (dikalikan kTile) supaya ikut bergeser dengan kamera, dan
+  // dijepit ke panel peta supaya tidak keluar kotak.
+  const int firstCol = static_cast<int>(std::floor(camera.x));
+  const int firstRow = static_cast<int>(std::floor(camera.y));
+  for (int col = firstCol; col <= firstCol + kViewW + 1; ++col) {
+    const int x = kMapX + static_cast<int>(std::lround((col - camera.x) * kTile));
+    if (x <= kMapX || x >= kMapX + kMapW) continue;
+    canvas.line(x, kMapY + 1, x, kMapY + kMapH - 1, 1.0f, theme::kFloorLine);
+  }
+  for (int row = firstRow; row <= firstRow + kViewH + 1; ++row) {
+    const int y = kMapY + static_cast<int>(std::lround((row - camera.y) * kTile));
+    if (y <= kMapY || y >= kMapY + kMapH) continue;
+    canvas.line(kMapX + 1, y, kMapX + kMapW - 1, y, 1.0f, theme::kFloorLine);
+  }
 
   for (int row = 0; row <= kViewH; ++row) {
     for (int col = 0; col <= kViewW; ++col) {
@@ -314,7 +345,34 @@ void GameScreen::drawMap(ICanvas& canvas) const {
                       kMapH);
     }
   }
+  // Gelembung: motion latar, digambar setelah petak dan sebelum peluru,
+  // pemain, dan Pet Rock supaya tidak menutupi glyph gameplay.
+  drawBubbles(canvas);
   canvas.strokeRect(kMapX - 1, kMapY - 1, kMapW + 2, kMapH + 2, theme::kSilverDark);
+}
+
+// Gelembung transparan yang naik perlahan di panel peta. Posisi diambil
+// dari jam kanvas, jadi gerakannya hidup; semua gelembung dijepit ke dalam
+// viewport supaya tidak pernah keluar panel.
+void GameScreen::drawBubbles(ICanvas& canvas) const {
+  const float t = canvas.time();
+  const float span = static_cast<float>(kMapH) + 40.0f;
+  for (int i = 0; i < 10; ++i) {
+    const float phase = static_cast<float>(i) * 0.618f;  // sebarkan gelembung
+    const float speed = 12.0f + static_cast<float>(i % 3) * 6.0f;
+    const float y = kMapY + span - std::fmod(t * speed + phase * 97.0f, span);
+    const float x = static_cast<float>(kMapX) +
+                    std::fmod(phase * 311.0f, static_cast<float>(kMapW));
+    const float r = 3.0f + std::fmod(phase * 53.0f, 4.0f);
+    // Radius terekam pembulatan ke atas, jadi dijepit memakai radius itu.
+    const float edge = static_cast<float>(std::ceil(r));
+    const float cx = std::clamp(x, static_cast<float>(kMapX) + edge,
+                                static_cast<float>(kMapX + kMapW) - edge);
+    const float cy = std::clamp(y, static_cast<float>(kMapY) + edge,
+                                static_cast<float>(kMapY + kMapH) - edge);
+    canvas.fillCircle(static_cast<int>(cx), static_cast<int>(cy), r,
+                      Rgb{255, 255, 255, 40});
+  }
 }
 
 void GameScreen::drawBullets(ICanvas& canvas) const {
@@ -325,8 +383,8 @@ void GameScreen::drawBullets(ICanvas& canvas) const {
         kMapX + static_cast<int>(std::lround((bullet.pos.x - camera.x) * kTile));
     const int cy =
         kMapY + static_cast<int>(std::lround((bullet.pos.y - camera.y) * kTile));
-    if (cx < kMapX || cx >= kMapX + kMapW || cy < kMapY ||
-        cy >= kMapY + kMapH) {
+    if (cx - 5 < kMapX || cx + 5 > kMapX + kMapW ||
+        cy - 5 < kMapY || cy + 5 > kMapY + kMapH) {
       continue;
     }
     drawBulletSprite(canvas, cx, cy, ink(), colorOf(ColorId::Red));
@@ -473,9 +531,9 @@ void GameScreen::drawLegend(ICanvas& canvas) const {
     const LegendItem& item = items[i];
     if (item.glyph == '#' || (item.glyph == ' ' && item.color == ColorId::DarkGreen)) {
       const Rgb base = colorOf(item.color);
-      canvas.fillRect(x, y, 20, 20, base);
-      canvas.fillRect(x, y, 20, 3, theme::lighten(base, 0.35f));
-      canvas.fillRect(x, y, 2, 20, theme::lighten(base, 0.12f));
+      // Swatch legenda: chip gel, bukan kotak datar.
+      canvas.fillRoundRect(x, y, 20, 20, 4.0f, base);
+      canvas.fillRoundRect(x, y, 20, 3, 2.0f, theme::lighten(base, 0.35f));
     } else {
       const std::string s(1, item.glyph);
       canvas.text(s, x + (20 - canvas.textWidth(s, kSmallSize)) / 2, y + 2, kSmallSize,

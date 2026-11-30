@@ -525,7 +525,7 @@ Catatan kejujuran untuk pemeriksaan:
 ### 10.1 Interface Utama
 
 - `IScreen` — `update(InputFrame)`, `draw(ICanvas)`, `onEscape()`.
-- `ICanvas` — `fillRect`, `strokeRect`, `fillRoundRect`, `strokeRoundRect`, `fillCircle`, `strokeCircle`, `line`, `gradientRect`, `bevelRect`, `text`, `textWidth`. `Rgb` membawa alpha (default 255) untuk kaca, bayangan, dan bubble.
+- `ICanvas` — `fillRect`, `strokeRect`, `fillRoundRect`, `strokeRoundRect`, `fillCircle`, `strokeCircle`, `line`, `gradientRect`, `bevelRect`, `text`, `textWidth`, dan `time` (detik sejak aplikasi mulai; default 0 supaya kanvas uji deterministik). `Rgb` membawa alpha (default 255) untuk kaca, bayangan, dan bubble.
 - `InputFrame` — tombol yang ditekan, karakter yang diketik, klik mouse, `dt`, dan vektor gerak.
 
 ### 10.2 Implementasi
@@ -535,7 +535,7 @@ Catatan kejujuran untuk pemeriksaan:
 | `RaylibCanvas` | Menggambar ke jendela raylib; memuat font Lato dari `assets/fonts/` (fallback ke font default) dan mengecek alpha. |
 | `RaylibInput` | Membaca keyboard/mouse raylib menjadi `InputFrame`. |
 | `RecordingCanvas` | Canvas palsu di `tests/` untuk menguji layar tanpa jendela; mencatat rect, rounded rect, circle, line, gradient, bevel, dan teks. |
-| `Theme` | Widget bersama bertema Frutiger Aero: langit + rumput + bubble, panel kaca, title bar aqua, tombol gel, `lighten`/`darken`/`gloss`, `fit()`. |
+| `Theme` | Widget bersama bertema Frutiger Aero: langit + rumput + bubble, panel kaca, title bar aqua, tombol gel, `lighten`/`darken`/`gloss`, `fit()`, token lantai akuarium (`kFloor`, `kFloorLine`). |
 | `Palette` | Menerjemahkan `ColorId` menjadi `Rgb` (biru laut, limau, tinta samudra). |
 | `Viewport` | Menyusun grid `Cell` dari dungeon dan kamera pecahan. |
 
@@ -546,7 +546,7 @@ Lapisan Aero disusun dari bawah ke atas: gradasi langit penuh, pita rumput dan b
 | Layar | Isi |
 |---|---|
 | `MenuScreen` | Nama, seed, difficulty, tombol Start/Leaderboard/Quit, leaderboard 5 besar. |
-| `GameScreen` | Peta, peluru, Pet Rock, pemain, HUD, log, legenda, footer bantuan; tile dinding/zona aman berkilau, gauge HP berbentuk gel, efek hit berupa camera shake, border merah, dan angka damage melayang yang besarnya mengikuti damage. |
+| `GameScreen` | Peta, peluru, Pet Rock, pemain, HUD, log, legenda, footer bantuan; peta digsosok sebagai akuarium (lantai bergrid, dinding blok gel, gelembung naik), gauge HP berbentuk gel, efek hit berupa camera shake, border merah, dan angka damage melayang berpelat kaca yang besarnya mengikuti damage. |
 | `GameOverScreen` | Ringkasan run, achievement, statistik, leaderboard, tombol Play Again/Menu. |
 | `LeaderboardScreen` | 10 besar dengan rank, nama, skor, gelar, dan tombol Back. |
 

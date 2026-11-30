@@ -44,6 +44,10 @@ const Rgb kWall{31, 92, 122};        // #1F5C7A muka dinding
 const Rgb kWallLight{109, 149, 169};  // #6D95A9 kilau atas
 const Rgb kWallDark{23, 69, 91};      // #17455B bayangan bawah
 
+// Token lantai peta: dasar akuarium dan garis grid-nya.
+const Rgb kFloor{228, 244, 252};      // #E4F4FC dasar lantai
+const Rgb kFloorLine{195, 220, 238};  // #C3DCEE garis grid
+
 namespace {
 constexpr int kCaptionSize = 16;
 constexpr int kTitleSize = 16;
@@ -136,7 +140,7 @@ void panel(ICanvas& canvas, int x, int y, int w, int h) {
 }
 
 void viewport(ICanvas& canvas, int x, int y, int w, int h) {
-  canvas.fillRect(x, y, w, h, kGlass);
+  canvas.fillRect(x, y, w, h, kFloor);
   const int glossH = std::min(24, std::max(0, h / 4));
   if (w > 2 && glossH > 0) {
     canvas.gradientRect(x + 1, y + 1, w - 2, glossH, kSpecular, kGlossClear);

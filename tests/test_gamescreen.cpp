@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "RecordingCanvas.hpp"
@@ -266,17 +267,17 @@ void testLegend() {
   CHECK_EQ(redBullets, 1);
 }
 
-// Tema Aero: tile dinding punya kilau atas, gauge HP berbentuk gel, dan
+// Tema Aero: tile dinding punya rim spekular, gauge HP berbentuk gel, dan
 // swatch legenda ikut mengkilap.
 void testAeroSurfaceDetails() {
   Fixture fx;
   GameScreen screen(fx.context);
   const RecordingCanvas canvas = render(screen);
 
-  const Rgb wall = colorOf(ColorId::Dim);
+  // Dinding Aero: muka atas lebih terang sebagai rim spekular 2 px.
   bool wallGloss = false;
-  for (const auto& r : canvas.rects(theme::lighten(wall, 0.35f)))
-    if (r.w == kTile && r.h == 3 && r.y >= kMapY && r.y < 500) wallGloss = true;
+  for (const auto& r : canvas.rects(theme::kWallLight))
+    if (r.w == kTile && r.h == 2 && r.y >= kMapY && r.y < 500) wallGloss = true;
   CHECK(wallGloss);
 
   bool gauge = false;
@@ -289,11 +290,122 @@ void testAeroSurfaceDetails() {
     if (r.h == 2 && r.y < 500) specular = true;
   CHECK(specular);
 
+  // Swatch legenda jadi chip gel: kilau atas berupa rounded rect.
   bool legendGloss = false;
-  for (const auto& r : canvas.rects(theme::lighten(wall, 0.35f)))
+  for (const auto& r : canvas.roundFills(theme::kWallLight))
     if (r.w == 20 && r.h == 3 && r.y >= 590) legendGloss = true;
   CHECK(legendGloss);
 
+  CHECK(canvas.allInside(kW, kH));
+}
+
+// Dinding peta memakai warna dinding Aero, bukan abu-batu lama.
+void testMapWallsUseAeroWallColor() {
+  Fixture fx;
+  GameScreen game(fx.context);
+  const RecordingCanvas canvas = render(game);
+  bool wall = false;
+  for (const auto& c : canvas.calls)
+    if (c.kind == RecordingCanvas::Kind::Fill && c.color == theme::kWall) wall = true;
+  CHECK(wall);
+}
+
+// Gelembung di viewport mengikuti waktu: waktu berbeda menghasilkan
+// posisi gelembung berbeda.
+void testViewportBubblesFollowTime() {
+  Fixture fx;
+  GameScreen game(fx.context);
+  RecordingCanvas a;
+  a.timeValue = 0.0f;
+  game.draw(a);
+  RecordingCanvas b;
+  b.timeValue = 3.7f;
+  game.draw(b);
+  const auto bubbles = [](const RecordingCanvas& c) {
+    std::vector<std::pair<int, int>> out;
+    for (const auto& k : c.calls)
+      if (k.kind == RecordingCanvas::Kind::CircleFill && k.color.a < 255)
+        out.emplace_back(k.x, k.y);
+    return out;
+  };
+  const auto ba = bubbles(a);
+  const auto bb = bubbles(b);
+  CHECK(ba.size() >= 8);  // ada gelembung
+  CHECK(ba != bb);        // posisi gelembung berbeda
+
+  // Gelembung peta harus tetap di dalam panel peta.
+  const Rgb bubble{255, 255, 255, 40};
+  int inside = 0;
+  for (const auto& k : a.calls) {
+    if (k.kind != RecordingCanvas::Kind::CircleFill) continue;
+    if (!(k.color == bubble)) continue;
+    ++inside;
+    CHECK(k.x >= kMapX);
+    CHECK(k.y >= kMapY);
+    CHECK(k.x + k.w <= kMapX + kMapW);
+    CHECK(k.y + k.h <= kMapY + kMapH);
+  }
+  CHECK_EQ(inside, 10);  // sepuluh gelembung, semuanya di dalam panel
+}
+
+// Grid lantai digambar di dalam panel peta dan mengikuti kamera.
+void testFloorGridStaysInsideViewport() {
+  Fixture fx;
+  GameScreen game(fx.context);
+  const RecordingCanvas canvas = render(game);
+  int lines = 0;
+  for (const auto& k : canvas.calls) {
+    if (k.kind != RecordingCanvas::Kind::Line) continue;
+    if (!(k.color == theme::kFloorLine)) continue;
+    ++lines;
+    CHECK(k.x >= kMapX);
+    CHECK(k.y >= kMapY);
+    CHECK(k.x + k.w <= kMapX + kMapW);
+    CHECK(k.y + k.h <= kMapY + kMapH);
+  }
+  CHECK(lines > 0);
+  CHECK(canvas.allInside(kW, kH));
+
+  // Grid memakai koordinat dunia: garis ikut bergeser saat kamera bergerak.
+  const auto firstGridX = [](const RecordingCanvas& c) {
+    int left = 1 << 30;
+    for (const auto& k : c.calls)
+      // Garis tegak (tinggi > lebar) adalah batas kolom petak.
+      if (k.kind == RecordingCanvas::Kind::Line && k.color == theme::kFloorLine &&
+          k.h > k.w)
+        left = std::min(left, k.x);
+    return left;
+  };
+  Fixture moved;
+  moved.me().setBody(Vec2{20.9f, 12.4f});
+  GameScreen movedGame(moved.context);
+  const RecordingCanvas shifted = render(movedGame);
+  CHECK(firstGridX(canvas) != firstGridX(shifted));
+  CHECK(shifted.allInside(kW, kH));
+}
+
+// Angka damage dilapisi pelat kaca supaya tetap terbaca di atas dinding.
+void testDamagePopupHasBackingPlate() {
+  Fixture fx;
+  GameScreen game(fx.context);
+  fx.controller.spawnBullet(fx.controller.playerBody(), Vec2{});
+  game.update(held(0, 0, 0.016f));
+
+  const RecordingCanvas canvas = render(game);
+  bool plate = false;
+  for (const auto& r : canvas.calls) {
+    if (r.kind != RecordingCanvas::Kind::RoundFill) continue;
+    // Pelat=kaca setengah transparan; panel biasa memakai kaca pekat.
+    if (r.color.r != theme::kGlass.r || r.color.g != theme::kGlass.g ||
+        r.color.b != theme::kGlass.b) {
+      continue;
+    }
+    if (r.color.a == 255) continue;
+    plate = true;
+    CHECK(r.x >= 0 && r.y >= 0);
+    CHECK(r.x + r.w <= kW && r.y + r.h <= kH);
+  }
+  CHECK(plate);
   CHECK(canvas.allInside(kW, kH));
 }
 
@@ -305,7 +417,7 @@ void testThemedLook() {
   CHECK(canvas.calls.front().kind == RecordingCanvas::Kind::Gradient);
   CHECK(canvas.calls.front().w == kW && canvas.calls.front().h == kH);
   bool floor = false;
-  for (const auto& r : canvas.rects(theme::kGlass))
+  for (const auto& r : canvas.rects(theme::kFloor))
     if (r.x == 16 && r.y == 16 && r.w == 544 && r.h == 480) floor = true;
   CHECK(floor);
   CHECK(canvas.hasText("Status"));
@@ -531,6 +643,10 @@ int main() {
   testHudShowsFullInventory();
   testLegend();
   testAeroSurfaceDetails();
+  testMapWallsUseAeroWallColor();
+  testViewportBubblesFollowTime();
+  testFloorGridStaysInsideViewport();
+  testDamagePopupHasBackingPlate();
   testThemedLook();
   testInputMapsToController();
   testGameOverIsScheduledOnce();
