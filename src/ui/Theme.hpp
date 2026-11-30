@@ -27,6 +27,8 @@ extern const Rgb kSilver, kSilverLight, kSilverDark;  // tombol perak-biru
 extern const Rgb kLeaf;                      // tombol fokus (hijau limau)
 extern const Rgb kInk;                       // teks utama
 extern const Rgb kShadow, kSpecular;         // bayangan dan kilau ber-alpha
+extern const Rgb kGameBubbleFill;            // isi gelembung ambient di peta
+extern const Rgb kBulletShine;               // kilau kecil di pelet peluru
 
 // Token warna TEKS UI. Terpisah dari warna entitas (lihat ui/Palette.hpp)
 // supaya teks tetap >= 4,5:1 di atas kaca meski warna entitas berubah.

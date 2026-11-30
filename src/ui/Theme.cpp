@@ -48,6 +48,10 @@ const Rgb kWallDark{23, 69, 91};      // #17455B bayangan bawah
 const Rgb kFloor{228, 244, 252};      // #E4F4FC dasar lantai
 const Rgb kFloorLine{195, 220, 238};  // #C3DCEE garis grid
 
+// Putih translusen untuk gelembung ambient peta dan kilau peluru.
+const Rgb kGameBubbleFill{255, 255, 255, 40};
+const Rgb kBulletShine{255, 255, 255, 190};
+
 namespace {
 constexpr int kCaptionSize = 16;
 constexpr int kTitleSize = 16;

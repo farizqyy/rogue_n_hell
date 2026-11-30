@@ -155,6 +155,12 @@ void FileScoreStore::save(const std::vector<ScoreEntry>& entries) {
   if (retryEc) {
     std::error_code restoreEc;
     std::filesystem::rename(backup, target, restoreEc);  // kembalikan isi lama
+    if (restoreEc) {
+      // Leaderboard lama masih utuh di .bak; beri tahu pemain lokasinya.
+      fail("Failed to replace score file: " + retryEc.message() +
+           ". Restore also failed: " + restoreEc.message() +
+           ". Old leaderboard is kept at " + backup.string());
+    }
     fail("Failed to replace score file: " + retryEc.message());
   }
 

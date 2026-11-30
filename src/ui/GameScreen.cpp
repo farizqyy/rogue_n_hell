@@ -399,7 +399,7 @@ void GameScreen::drawBubbles(ICanvas& canvas) const {
     const float cy = std::clamp(y, static_cast<float>(kMapY) + edge,
                                 static_cast<float>(kMapY + kMapH) - edge);
     canvas.fillCircle(static_cast<int>(cx), static_cast<int>(cy), r,
-                      Rgb{255, 255, 255, 40});
+                      theme::kGameBubbleFill);
   }
 }
 

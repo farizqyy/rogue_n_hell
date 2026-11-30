@@ -148,6 +148,15 @@ int selectedDifficulty(const RecordingCanvas& canvas) {
   return -1;
 }
 
+// Ada round stroke persis di kotak (x, y, w, h) dengan warna dan radius itu.
+bool hasRoundStroke(const RecordingCanvas& canvas, int x, int y, int w, int h,
+                    float radius, Rgb color) {
+  for (const auto& r : canvas.roundStrokes(color))
+    if (r.x == x && r.y == y && r.w == w && r.h == h && r.radius == radius)
+      return true;
+  return false;
+}
+
 // Label chip kesulitan pada indeks ke-i: satu-satunya teks yang digambar di
 // dalam kotak chip itu.
 bool chipLabel(const RecordingCanvas& canvas, int index,
@@ -337,18 +346,19 @@ void testThemedLook() {
   CHECK(canvas.calls.front().w == kW && canvas.calls.front().h == kH);
   CHECK(canvas.hasText("[_][o][x]"));
   CHECK(canvas.hasText("Rogue n Hell"));
-  // Muka gel: tiga chip kesulitan + tiga tombol.
-  int chipFaces = 0;
+  // Bentuk pil chip kesulitan (round fill 80x36, apa pun warnanya) + muka
+  // gel tiga tombol. Warna tiap chip dicek di testAllDifficultyOptionsHaveChips.
+  int chipShapes = 0;
   int buttonFaces = 0;
   for (const auto& c : canvas.calls) {
     if (c.kind != RecordingCanvas::Kind::RoundFill) continue;
-    if (c.w == kChipW && c.h == kChipH) ++chipFaces;
+    if (c.w == kChipW && c.h == kChipH) ++chipShapes;
     if ((c.color == theme::kSilver || c.color == theme::kLeaf) && c.h == 40)
       ++buttonFaces;
   }
-  CHECK_EQ(chipFaces, 3);
+  CHECK_EQ(chipShapes, 3);
   CHECK_EQ(buttonFaces, 3);
-  CHECK_EQ(chipFaces + buttonFaces, 6);
+  CHECK_EQ(chipShapes + buttonFaces, 6);
   CHECK(canvas.allInside(kW, kH));
   RecordingCanvas wide;
   wide.charWidth = 16;
@@ -420,6 +430,35 @@ void testAllDifficultyOptionsHaveChips() {
   CHECK(wide.allInside(kW, kH));
 }
 
+// Chip kesulitan adalah segmented control: label, outline pil, dan ring fokus
+// harus mengikuti status terpilih dan fokus, bukan hanya geometrinya.
+void testDifficultyChipSegmentedContract() {
+  Fixture fx;
+  MenuScreen menu(fx.context);
+  const RecordingCanvas idle = render(menu);
+  tab(menu, 2);  // fokus Difficulty (bawaan Normal)
+  const RecordingCanvas focused = render(menu);
+  const int selected = selectedDifficulty(focused);
+  CHECK_EQ(selected, 1);
+  for (int i = 0; i < 3; ++i) {
+    const int x = kChipX + i * kChipStride;
+    // Label: yang terpilih kInk, yang lain kTextMuted.
+    RecordingCanvas::Call label;
+    CHECK(chipLabel(focused, i, label));
+    CHECK(label.color == (i == selected ? theme::kInk : theme::kTextMuted));
+    // Outline: setiap chip punya round stroke di kotaknya sendiri.
+    const Rgb outline = i == selected ? theme::kSilverDark : theme::kEdge;
+    CHECK(hasRoundStroke(focused, x, kChipY, kChipW, kChipH, kChipH / 2.0f,
+                         outline));
+    // Ring fokus: kotak diperbesar 1 px tiap sisi, hanya saat baris fokus.
+    CHECK(hasRoundStroke(focused, x - 1, kChipY - 1, kChipW + 2, kChipH + 2,
+                         kChipH / 2.0f + 1.0f, theme::kAquaTop));
+    CHECK(!hasRoundStroke(idle, x - 1, kChipY - 1, kChipW + 2, kChipH + 2,
+                          kChipH / 2.0f + 1.0f, theme::kAquaTop));
+  }
+  CHECK(focused.allInside(kW, kH));
+}
+
 // Kilau specular chip terpilih harus benar-benar digambar: chip 80 px
 // menyisakan ruang setelah radius pil dikurangi di kedua sisi.
 void testSelectedChipHasSpecularHighlight() {
@@ -443,7 +482,11 @@ void testSelectedChipHasSpecularHighlight() {
 // dan pratinjau memakai strip header gel.
 void testLeaderboardPreviewIsNotNestedWindow() {
   Fixture fx;
-  fx.store.data = {ScoreEntry{"Sari", 1042, "Legend"}};
+  fx.store.data = {ScoreEntry{"Sari", 1042, "Legend"},
+                   ScoreEntry{"Budi", 817, "Wall Bumper"},
+                   ScoreEntry{"Ani", 640, "Wall Bumper"},
+                   ScoreEntry{"Dewi", 512, "Wall Bumper"},
+                   ScoreEntry{"Eko", 300, "Wall Bumper"}};
   MenuScreen menu(fx.context);
   RecordingCanvas canvas = render(menu);
   // Hanya satu bar judul setinggi kTitleBarH: window utama saja.
@@ -472,17 +515,30 @@ void testLeaderboardPreviewIsNotNestedWindow() {
   for (const auto& t : canvas.texts())
     if (t.text == "[_][o][x]") ++captions;
   CHECK_EQ(captions, 2);
-  // Baris daftar mulai di bawah strip header dan tetap di dalam panel.
-  RecordingCanvas::Call row;
-  bool found = false;
-  for (const auto& t : canvas.texts())
-    if (t.text == "1. Sari") {
-      row = t;
+  // Setiap baris daftar (1..5) mulai di bawah strip header dan tetap di dalam
+  // panel, supaya perubahan tinggi baris tidak mendorong baris 5 keluar.
+  const char* names[] = {"Sari", "Budi", "Ani", "Dewi", "Eko"};
+  for (int i = 0; i < 5; ++i) {
+    const std::string want = std::to_string(i + 1) + ". " + names[i];
+    bool found = false;
+    for (const auto& t : canvas.texts()) {
+      if (t.text != want) continue;
       found = true;
+      CHECK_EQ(t.y, kBoardY + 34 + i * 28);
+      CHECK(t.x >= kBoardX && t.x + t.w <= kBoardX + kBoardW);
+      CHECK(t.y >= kBoardY + kBoardHeaderH && t.y + t.h <= kBoardY + kBoardH);
     }
-  CHECK(found);
-  CHECK_EQ(row.y, kBoardY + 34);
-  CHECK(row.y + row.h <= kBoardY + kBoardH);
+    CHECK(found);
+  }
+  // Hint "Top 5 ..." juga harus berada di dalam panel.
+  bool hint = false;
+  for (const auto& t : canvas.texts()) {
+    if (t.text.rfind("Top 5", 0) != 0) continue;
+    hint = true;
+    CHECK(t.x >= kBoardX && t.x + t.w <= kBoardX + kBoardW);
+    CHECK(t.y >= kBoardY && t.y + t.h <= kBoardY + kBoardH);
+  }
+  CHECK(hint);
   CHECK(canvas.allInside(kW, kH));
 }
 
@@ -614,6 +670,7 @@ int main() {
   testMusicStatus();
   testThemedLook();
   testAllDifficultyOptionsHaveChips();
+  testDifficultyChipSegmentedContract();
   testSelectedChipHasSpecularHighlight();
   testLeaderboardPreviewIsNotNestedWindow();
   testFieldsAreGlass();

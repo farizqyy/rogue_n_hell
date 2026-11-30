@@ -185,10 +185,26 @@ void testAchievementOverflowStaysInPanel() {
   GameOverScreen screen(fx.context);
   const RecordingCanvas canvas = render(screen);
   constexpr int kPanelBottom = 22 + 500;  // kPanelY + kPanelH
-  constexpr int kButtonTop = 560;         // tombol di bawah panel, dikecualikan
+  // Tombol Play Again dan Menu berada di bawah panel. Dikecualikan lewat
+  // kotak tombolnya (bukan pita y), supaya baris overflow sungguhan di y >= 560
+  // di panel kiri tetap terhitung.
+  constexpr int kButtonY = 560, kButtonW = 170, kButtonH = 44;
+  constexpr int kAgainX = 300, kMenuX = 490;
+  auto onButton = [&](const RecordingCanvas::Call& t) {
+    for (int bx : {kAgainX, kMenuX})
+      if (t.x < bx + kButtonW && t.x + t.w > bx && t.y < kButtonY + kButtonH &&
+          t.y + t.h > kButtonY)
+        return true;
+    return false;
+  };
+  // Baris bantuan di bawah layar juga bukan bagian panel; dikenali dari teksnya.
+  auto isHelpLine = [](const RecordingCanvas::Call& t) {
+    return t.text.rfind("Left/Right: switch", 0) == 0;
+  };
   int outside = 0;
   for (const auto& t : canvas.texts()) {
-    if (t.x >= 580 || t.y >= kButtonTop || t.text.empty()) continue;  // hanya panel kiri
+    // Hanya panel kiri yang diperiksa.
+    if (t.x >= 580 || onButton(t) || isHelpLine(t) || t.text.empty()) continue;
     if (t.y + t.h > kPanelBottom) ++outside;
   }
   CHECK_EQ(outside, 0);

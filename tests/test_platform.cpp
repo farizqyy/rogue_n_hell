@@ -4,6 +4,8 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <random>
+#include <string>
 #include <system_error>
 #include <vector>
 
@@ -51,15 +53,30 @@ class CwdGuard {
   std::filesystem::path dir_;
 };
 
+// Membuat direktori sementara dengan nama unik. create_directory hanya
+// berhasil bila direktori benar-benar baru dibuat, jadi symlink atau sisa
+// run lain tidak pernah dipakai, dan cleanup hanya menghapus yang dibuat di sini.
+std::filesystem::path makeUniqueTempDir() {
+  std::random_device rd;
+  for (int attempt = 0; attempt < 100; ++attempt) {
+    const std::filesystem::path dir =
+        std::filesystem::temp_directory_path() /
+        ("rogue_n_hell_cwd_test_" + std::to_string(rd()));
+    std::error_code ec;
+    if (std::filesystem::create_directory(dir, ec)) return dir;
+  }
+  return {};
+}
+
 }  // namespace
 
 // Font harus ditemukan dari direktori kerja lain lewat
 // GetApplicationDirectory(). Direktori kerja dipindah ke folder kosong tanpa
 // assets/fonts, sehingga hanya kandidat direktori aplikasi yang bisa berhasil.
 void testFontFoundRegardlessOfWorkingDirectory() {
-  const std::filesystem::path emptyDir =
-      std::filesystem::temp_directory_path() / "rogue_n_hell_cwd_test";
-  std::filesystem::create_directories(emptyDir);
+  const std::filesystem::path emptyDir = makeUniqueTempDir();
+  CHECK(!emptyDir.empty());
+  if (emptyDir.empty()) return;
   CwdGuard guard(emptyDir);
   RaylibCanvas canvas;
   CHECK(canvas.usingBundledFont());
