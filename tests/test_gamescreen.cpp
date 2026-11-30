@@ -411,7 +411,9 @@ void testHitShowsRedBorderAndDamagePopup() {
       GameScreen::effectForDamage(fx.controller.lastDamage());
   bool popup = false;
   for (const auto& t : canvas.texts()) {
-    if (!(t.color == colorOf(ColorId::Red)) || t.text.size() < 2) continue;
+    // Angka damage adalah teks UI, jadi memakai token bahaya (bukan warna
+    // entitas terakota).
+    if (!(t.color == theme::kTextDanger) || t.text.size() < 2) continue;
     if (t.text[0] == '-' && t.h == effect.textSize) popup = true;
   }
   CHECK(popup);

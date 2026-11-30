@@ -257,11 +257,11 @@ void GameScreen::draw(ICanvas& canvas) const {
                   kMapX, kFooterY, kSmallSize, ink());
     } else {
       canvas.text(theme::fit(canvas, "! " + message_, kSmallSize, kWindowW - 2 * kMapX), kMapX, kFooterY,
-                  kSmallSize, colorOf(ColorId::Red));
+                  kSmallSize, theme::kTextDanger);
     }
   } catch (const GameException& error) {
     canvas.text(theme::fit(canvas, std::string("Error: ") + error.what(), kTextSize, kWindowW - 2 * kMapX),
-                kMapX, kMapY, kTextSize, colorOf(ColorId::Red));
+                kMapX, kMapY, kTextSize, theme::kTextDanger);
   }
 }
 
@@ -290,7 +290,7 @@ void GameScreen::drawHitOverlay(ICanvas& canvas) const {
   const int x = std::clamp(cx - w / 2, 0, kWindowW - w);
   const int y = std::clamp(baseY - popupSize_ / 2 - rise, 0,
                            kWindowH - popupSize_);
-  canvas.text(text, x, y, popupSize_, red);
+  canvas.text(text, x, y, popupSize_, theme::kTextDanger);
 }
 
 void GameScreen::drawMap(ICanvas& canvas) const {
@@ -395,9 +395,10 @@ void GameScreen::drawHud(ICanvas& canvas) const {
                   kTextSize, innerW),
               innerX, y, kTextSize, ink());
   y += kHudLine;
+  // Angka HP memakai tinta utama; status warna tetap dibawa gauge di bawahnya.
   canvas.text("HP " + formatThousands(hp) + "/" +
                   formatThousands(Player::kMaxHp),
-              innerX, y, kTextSize, hpColor);
+              innerX, y, kTextSize, ink());
   y += kHudLine;
   const int gaugeW = std::max(0, std::min(innerW, static_cast<int>(ratio * innerW)));
   constexpr int kGaugeH = 14;
@@ -431,11 +432,11 @@ void GameScreen::drawHud(ICanvas& canvas) const {
   canvas.text(theme::fit(canvas, statusText, kTextSize, innerW), innerX, y, kTextSize, ink());
   y += kHudLine;
 
-  canvas.text("Item:", innerX, y, kTextSize, colorOf(ColorId::Yellow));
+  canvas.text("Item:", innerX, y, kTextSize, theme::kTextAccent);
   y += kHudLine;
   const std::vector<std::string> items = c.inventoryNames();
   if (items.empty()) {
-    canvas.text("  (empty)", innerX, y, kTextSize, colorOf(ColorId::Dim));
+    canvas.text("  (empty)", innerX, y, kTextSize, theme::kTextMuted);
   }
   for (std::size_t i = 0; i < items.size() && i < kMaxHudItems; ++i) {
     canvas.text(theme::fit(canvas, " [" + std::to_string(i + 1) + "] " + items[i], kTextSize, innerW),

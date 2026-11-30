@@ -6,7 +6,7 @@
 namespace rogue {
 
 struct Rgb {
-  std::uint8_t r, g, b, a = 255;
+  std::uint8_t r = 0, g = 0, b = 0, a = 255;
   bool operator==(const Rgb& o) const {
     return r == o.r && g == o.g && b == o.b && a == o.a;
   }

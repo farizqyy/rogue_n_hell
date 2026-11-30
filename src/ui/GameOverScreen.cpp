@@ -85,8 +85,11 @@ void GameOverScreen::update(const InputFrame& input) {
 void GameOverScreen::draw(ICanvas& canvas) const {
   const RunSummary s = context_.controller.summary();
   const Rgb white = colorOf(ColorId::Default);  // tinta utama
-  const Rgb dim = colorOf(ColorId::Dim);
-  const Rgb yellow = colorOf(ColorId::Yellow);
+  // Token teks UI: baris redup, judul galat, dan label aksen tidak memakai
+  // warna entitas.
+  const Rgb muted = theme::kTextMuted;
+  const Rgb accent = theme::kTextAccent;
+  const Rgb danger = theme::kTextDanger;
   const int leftInner = kLeftW - 40;
   const int rightInner = kRightW - 40;
 
@@ -97,7 +100,7 @@ void GameOverScreen::draw(ICanvas& canvas) const {
   int y = kPanelY + theme::kTitleBarH + 6;
   const std::string over = "GAME OVER";
   canvas.text(over, kLeftX + (kLeftW - canvas.textWidth(over, 32)) / 2, y, 32,
-              colorOf(ColorId::Red));
+              danger);
   y += 52;
   canvas.text(theme::fit(canvas, "Player : " + context_.controller.playerName(), kTextSize, leftInner),
               x, y, kTextSize, white);
@@ -106,7 +109,7 @@ void GameOverScreen::draw(ICanvas& canvas) const {
   y += kLine;
   canvas.text("Floor  : " + std::to_string(s.depth), x, y, kTextSize, white);
   y += kLine;
-  canvas.text(theme::fit(canvas, "Title  : " + title_, kTextSize, leftInner), x, y, kTextSize, yellow);
+  canvas.text(theme::fit(canvas, "Title  : " + title_, kTextSize, leftInner), x, y, kTextSize, accent);
   y += kLine + 10;
 
   canvas.text("Achievements:", x, y, kTextSize, white);
@@ -119,7 +122,7 @@ void GameOverScreen::draw(ICanvas& canvas) const {
     y += kLine;
   }
   if (!any) {
-    canvas.text("  (none yet, sadly)", x, y, kTextSize, dim);
+    canvas.text("  (none yet, sadly)", x, y, kTextSize, muted);
     y += kLine;
   }
   y += 10;
@@ -142,7 +145,7 @@ void GameOverScreen::draw(ICanvas& canvas) const {
   // ---- Panel kanan: papan skor ----
   theme::window(canvas, kRightX, kPanelY, kRightW, kPanelH, "Leaderboard");
   int ry = kPanelY + theme::kTitleBarH + 14;
-  if (top_.empty()) canvas.text("(empty)", kRightX + 20, ry, kTextSize, dim);
+  if (top_.empty()) canvas.text("(empty)", kRightX + 20, ry, kTextSize, muted);
   for (std::size_t i = 0; i < top_.size(); ++i) {
     // Skor selalu utuh dan rata kanan; hanya nama yang dipotong bila sempit.
     const std::string score = std::to_string(top_[i].score);
@@ -157,7 +160,7 @@ void GameOverScreen::draw(ICanvas& canvas) const {
   // ---- Pesan galat, tombol, bantuan ----
   if (!message_.empty()) {
     canvas.text(theme::fit(canvas, "! " + message_, kTextSize, 880), kLeftX, kPanelY + kPanelH + 14,
-                kTextSize, colorOf(ColorId::Red));
+                kTextSize, danger);
   }
   theme::button(canvas, kAgainX, kButtonY, kButtonW, kButtonH, "Play Again", kTextSize,
                 focus_ == Choice::PlayAgain);

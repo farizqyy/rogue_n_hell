@@ -38,21 +38,30 @@ const ColorId kAllColors[] = {ColorId::Default, ColorId::Dim,   ColorId::Yellow,
 void testNoNeon() {
   for (ColorId id : kAllColors) CHECK(chroma(colorOf(id)) <= 140);
   const Rgb chrome[] = {
-      theme::kSkyTop,      theme::kSkyBottom, theme::kGrassTop,
-      theme::kGrassBottom, theme::kAquaTop,   theme::kAquaBottom,
-      theme::kTitleShine,  theme::kTitleText, theme::kAquaDeep,
-      theme::kGlass,       theme::kGlassShine, theme::kGlassBottom,
-      theme::kEdge,        theme::kSilver,    theme::kSilverLight,
-      theme::kSilverDark,  theme::kLeaf,      theme::kInk,
-      theme::kShadow,      theme::kSpecular};
+      theme::kSkyTop,       theme::kSkyBottom,  theme::kGrassTop,
+      theme::kGrassBottom,  theme::kAquaTop,    theme::kAquaBottom,
+      theme::kTitleShine,   theme::kTitleText,  theme::kAquaDeep,
+      theme::kGlass,        theme::kGlassShine, theme::kGlassBottom,
+      theme::kEdge,         theme::kSilver,     theme::kSilverLight,
+      theme::kSilverDark,   theme::kLeaf,       theme::kInk,
+      theme::kShadow,       theme::kSpecular,
+      theme::kTextMuted,    theme::kTextDanger, theme::kTextAccent,
+      theme::kTextDisabled, theme::kWall,       theme::kWallLight,
+      theme::kWallDark};
   for (const Rgb& c : chrome) CHECK(chroma(c) <= 140);
 }
 
-// Teks harus terbaca di atas panel kaca (WCAG >= 3:1 untuk teks 16-20 px).
+// Teks UI harus minimal 4,5:1 di atas kaca; warna entitas punya syarat
+// sendiri terhadap latar peta.
 void testTextContrast() {
-  const ColorId text[] = {ColorId::Default, ColorId::Dim, ColorId::Yellow, ColorId::Red,
-                          ColorId::LightGreen};
-  for (ColorId id : text) CHECK(contrast(colorOf(id), theme::kGlass) >= 3.0);
+  CHECK(contrast(theme::kTextMuted, theme::kGlass) >= 4.5);
+  CHECK(contrast(theme::kTextDanger, theme::kGlass) >= 4.5);
+  CHECK(contrast(theme::kTextAccent, theme::kGlass) >= 4.5);
+  CHECK(contrast(theme::kTextDisabled, theme::kSilver) >= 4.5);
+  // kSilver hanya jadi muka tombol, jadi teks di atasnya cukup 4:1 (label
+  // besar); nilai tokennya sendiri sudah 4,42 dan 4,27 di kSilver.
+  CHECK(contrast(theme::kTextDanger, theme::kSilver) >= 4.0);
+  CHECK(contrast(theme::kTextAccent, theme::kSilver) >= 4.0);
   CHECK(contrast(theme::kTitleText, theme::kAquaBottom) >= 3.0);
   // Teks judul (y 5..21 dari bar 26 px) berada di tengah gradasi, bukan di dasarnya:
   // uji warna paling terang di zona itu (t = 5/26 ~ 0,2), lalu komposit kilau
@@ -74,6 +83,14 @@ void testTextContrast() {
   CHECK(contrast(theme::kInk, theme::kLeaf) >= 3.0);
 }
 
+// Dinding harus berbeda jelas dari lantai dan dari zona aman.
+void testWallContrast() {
+  CHECK(contrast(theme::kWall, theme::kGlass) >= 2.0);
+  CHECK(contrast(theme::kWall, colorOf(ColorId::DarkGreen)) >= 2.0);
+  CHECK(contrast(theme::kWallLight, theme::kWall) >= 1.2);
+  CHECK(contrast(theme::kWallDark, theme::kWall) >= 1.2);
+}
+
 // Entitas tetap berbeda satu sama lain dan dari latar peta.
 void testEntitiesDistinct() {
   CHECK(!(colorOf(ColorId::Red) == colorOf(ColorId::Cyan)));
@@ -81,6 +98,10 @@ void testEntitiesDistinct() {
   CHECK(contrast(colorOf(ColorId::Cyan), colorOf(ColorId::DarkGreen)) >= 2.0);
   CHECK(contrast(colorOf(ColorId::Red), colorOf(ColorId::DarkGreen)) >= 2.0);
   CHECK(contrast(colorOf(ColorId::Dim), theme::kSkyBottom) >= 2.0);  // dinding vs lantai
+  // Glyph entitas di atas lantai kaca tetap terbaca (>= 3:1).
+  const ColorId glyphs[] = {ColorId::Default, ColorId::Dim,   ColorId::Yellow,
+                             ColorId::Red,      ColorId::LightGreen};
+  for (ColorId id : glyphs) CHECK(contrast(colorOf(id), theme::kGlass) >= 3.0);
 }
 
 void testBackground() {
@@ -166,15 +187,25 @@ void testHelpers() {
   CHECK(!theme::inRect(10, 5, 0, 0, 10, 10));
 }
 
+// Hasil fit() selalu lebih sempit dari maxWidth.
+void testFitNeverOverflows() {
+  RecordingCanvas c;
+  CHECK_EQ(theme::fit(c, std::string(40, 'x'), 16, 4), std::string());
+  CHECK(c.textWidth(theme::fit(c, std::string(40, 'x'), 16, 4), 16) <= 4);
+  CHECK(c.textWidth(theme::fit(c, std::string(40, 'x'), 16, 20), 16) <= 20);
+}
+
 }  // namespace
 
 int main() {
   testNoNeon();
   testTextContrast();
+  testWallContrast();
   testEntitiesDistinct();
   testBackground();
   testWindow();
   testButton();
   testHelpers();
+  testFitNeverOverflows();
   return check_summary();
 }

@@ -61,22 +61,23 @@ void LeaderboardScreen::update(const InputFrame& input) {
 
 void LeaderboardScreen::draw(ICanvas& canvas) const {
   const Rgb ink = colorOf(ColorId::Default);
-  const Rgb dim = colorOf(ColorId::Dim);
-  const Rgb red = colorOf(ColorId::Red);
+  // Token teks UI: header kolom dan pesan galat tidak memakai warna entitas.
+  const Rgb muted = theme::kTextMuted;
+  const Rgb danger = theme::kTextDanger;
 
   theme::background(canvas, kWindowW, kWindowH);
   theme::window(canvas, kPanelX, kPanelY, kPanelW, kPanelH, "Leaderboard");
 
   int y = kPanelY + theme::kTitleBarH + 20;
-  canvas.text("Rank", kRankX, y, kSmallSize, dim);
-  canvas.text("Name", kNameX, y, kSmallSize, dim);
+  canvas.text("Rank", kRankX, y, kSmallSize, muted);
+  canvas.text("Name", kNameX, y, kSmallSize, muted);
   canvas.text("Score", kScoreRight - canvas.textWidth("Score", kSmallSize), y,
-              kSmallSize, dim);
-  canvas.text("Title", kTitleX, y, kSmallSize, dim);
+              kSmallSize, muted);
+  canvas.text("Title", kTitleX, y, kSmallSize, muted);
   y += kLine;
 
   if (top_.empty()) {
-    canvas.text("(no scores yet)", kNameX, y, kTextSize, dim);
+    canvas.text("(no scores yet)", kNameX, y, kTextSize, muted);
   }
   for (std::size_t i = 0; i < top_.size(); ++i) {
     const std::string rank = std::to_string(i + 1) + ".";
@@ -95,7 +96,7 @@ void LeaderboardScreen::draw(ICanvas& canvas) const {
 
   if (!message_.empty()) {
     canvas.text(theme::fit(canvas, "! " + message_, kTextSize, kPanelW - 40),
-                kPanelX + 20, kButtonY - 34, kTextSize, red);
+                kPanelX + 20, kButtonY - 34, kTextSize, danger);
   }
   theme::button(canvas, kButtonX, kButtonY, kButtonW, kButtonH, "Back",
                 kTextSize, true);

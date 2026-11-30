@@ -14,7 +14,7 @@ namespace {
 
 void testPalette() {
   CHECK(colorOf(ColorId::Default) == (Rgb{15, 59, 87}));    // tinta samudra
-  CHECK(colorOf(ColorId::Dim) == (Rgb{107, 135, 151}));     // dinding + teks redup
+  CHECK(colorOf(ColorId::Dim) == (Rgb{31, 92, 122}));      // dinding: blok Aero
   CHECK(colorOf(ColorId::Yellow) == (Rgb{160, 124, 24}));   // emas tangga
   CHECK(colorOf(ColorId::Cyan) == (Rgb{45, 138, 184}));     // pemain: biru laut
   CHECK(colorOf(ColorId::Red) == (Rgb{194, 84, 74}));       // peluru: terakota

@@ -104,11 +104,13 @@ bool centerOf(const RecordingCanvas& canvas, const std::string& label, int& cx, 
   }
   return false;
 }
-bool hasRedStroke(const RecordingCanvas& canvas) {
+// Ring merah menandai tombol Start yang tidak aktif: warna bahaya UI, bukan
+// warna entitas (terakota peluru).
+bool hasDangerRing(const RecordingCanvas& canvas) {
   for (const auto& c : canvas.calls) {
     if ((c.kind == RecordingCanvas::Kind::Stroke ||
          c.kind == RecordingCanvas::Kind::RoundStroke) &&
-        c.color == colorOf(ColorId::Red)) {
+        c.color == theme::kTextDanger) {
       return true;
     }
   }
@@ -163,7 +165,7 @@ void testInvalidStartStaysVisibleButDisabled() {
   RecordingCanvas canvas = render(menu);
   CHECK(canvas.hasText("Start"));
   CHECK(canvas.hasText("Name must be at least 3 characters."));
-  CHECK(hasRedStroke(canvas));
+  CHECK(hasDangerRing(canvas));
 
   int cx = 0, cy = 0;
   CHECK(centerOf(canvas, "Start", cx, cy));
@@ -172,7 +174,7 @@ void testInvalidStartStaysVisibleButDisabled() {
 
   menu.update(typed("c"));  // sekarang valid
   canvas = render(menu);
-  CHECK(!hasRedStroke(canvas));
+  CHECK(!hasDangerRing(canvas));
   CHECK(centerOf(canvas, "Start", cx, cy));
   menu.update(clickAt(cx, cy));
   CHECK(fx.wentTo(ScreenId::Game));
@@ -379,7 +381,7 @@ void testNoValidationErrorBeforeInput() {
   MenuScreen menu(fx.context);
   RecordingCanvas canvas = render(menu);
   CHECK(!canvas.hasText("Name must be at least 3 characters."));
-  CHECK(!hasRedStroke(canvas));
+  CHECK(!hasDangerRing(canvas));
 }
 
 // Klik field Name menandai field itu sudah disentuh: galat validasi dan ring
@@ -393,7 +395,7 @@ void testClickNameFieldRevealsValidationError() {
   menu.update(clickAt(240, 200));
   RecordingCanvas canvas = render(menu);
   CHECK(canvas.hasText("Name must be at least 3 characters."));
-  CHECK(hasRedStroke(canvas));
+  CHECK(hasDangerRing(canvas));
 }
 
 // Karakter yang difilter tidak dianggap "menyentuh" field: mengetik "!"
@@ -404,7 +406,7 @@ void testRejectedCharDoesNotRevealValidationError() {
   menu.update(typed("!"));   // karakter tidak valid, ditolak filter
   RecordingCanvas canvas = render(menu);
   CHECK(!canvas.hasText("Name must be at least 3 characters."));
-  CHECK(!hasRedStroke(canvas));
+  CHECK(!hasDangerRing(canvas));
   // Karakter yang diterima baru menandai field sebagai disentuh.
   menu.update(typed("A"));
   canvas = render(menu);

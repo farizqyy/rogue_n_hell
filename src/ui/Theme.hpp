@@ -28,6 +28,18 @@ extern const Rgb kLeaf;                      // tombol fokus (hijau limau)
 extern const Rgb kInk;                       // teks utama
 extern const Rgb kShadow, kSpecular;         // bayangan dan kilau ber-alpha
 
+// Token warna TEKS UI. Terpisah dari warna entitas (lihat ui/Palette.hpp)
+// supaya teks tetap >= 4,5:1 di atas kaca meski warna entitas berubah.
+extern const Rgb kTextMuted;     // teks redup, caption, header tabel
+extern const Rgb kTextDanger;    // pesan galat dan penanda bahaya
+extern const Rgb kTextAccent;    // label aksen ("Item:", "Title:")
+extern const Rgb kTextDisabled;  // label tombol yang tidak aktif
+
+// Token warna DINDING peta (blok Aero), terpisah dari warna entitas lain.
+extern const Rgb kWall;       // muka dinding
+extern const Rgb kWallLight;  // kilau tepi atas dinding
+extern const Rgb kWallDark;   // bayangan tepi bawah dinding
+
 bool inRect(int px, int py, int x, int y, int w, int h);
 
 // Memotong teks (dengan "...") agar muat dalam maxWidth piksel.

@@ -1,13 +1,16 @@
 #include "ui/Palette.hpp"
 
+#include "ui/Theme.hpp"
+
 namespace rogue {
 
 // Tema Frutiger Aero: biru laut, limau, dan tinta samudra di atas kaca terang.
-// Dim dipakai untuk dinding sekaligus teks redup.
+// Warna entitas (dinding, tangga, pemain, peluru, peti) sudah terpisah dari
+// warna teks UI, yang memakai token di ui/Theme.hpp.
 Rgb colorOf(ColorId id) {
   switch (id) {
     case ColorId::Dim:
-      return {107, 135, 151};  // #6B8797 abu-biru batu
+      return theme::kWall;  // #1F5C7A dinding Aero
     case ColorId::Yellow:
       return {160, 124, 24};  // #A07C18 emas tangga
     case ColorId::Cyan:

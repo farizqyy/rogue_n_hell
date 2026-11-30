@@ -28,6 +28,17 @@ const Rgb kInk{15, 59, 87};              // #0F3B57
 const Rgb kShadow{10, 60, 90, 45};
 const Rgb kSpecular{255, 255, 255, 210};
 
+// Token teks UI: semua >= 4,5:1 di atas kGlass, kTextDisabled 4,8:1 di kSilver.
+const Rgb kTextMuted{85, 113, 131};     // #557183 teks redup
+const Rgb kTextDanger{174, 70, 60};     // #AE463C pesan galat
+const Rgb kTextAccent{131, 102, 15};    // #83660F label aksen
+const Rgb kTextDisabled{74, 102, 117};  // #4A6675 label nonaktif
+
+// Token dinding peta: blok Aero, bukan abu-batu.
+const Rgb kWall{31, 92, 122};        // #1F5C7A muka dinding
+const Rgb kWallLight{109, 149, 169};  // #6D95A9 kilau atas
+const Rgb kWallDark{23, 69, 91};      // #17455B bayangan bawah
+
 namespace {
 constexpr int kCaptionSize = 16;
 constexpr int kTitleSize = 16;
@@ -45,8 +56,12 @@ bool inRect(int px, int py, int x, int y, int w, int h) {
 
 std::string fit(const ICanvas& canvas, std::string s, int size, int maxWidth) {
   if (canvas.textWidth(s, size) <= maxWidth) return s;
-  while (!s.empty() && canvas.textWidth(s + "...", size) > maxWidth) s.pop_back();
-  return s + "...";
+  const std::string ellipsis = "...";
+  // Kalau ellipsis sendiri tidak muat, hasil dipotong jadi string kosong;
+  // tidak boleh mengembalikan "..." yang lebih lebar dari maxWidth.
+  if (canvas.textWidth(ellipsis, size) > maxWidth) return std::string();
+  while (!s.empty() && canvas.textWidth(s + ellipsis, size) > maxWidth) s.pop_back();
+  return s + ellipsis;
 }
 
 Rgb lighten(Rgb color, float amount) {

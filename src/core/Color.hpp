@@ -7,7 +7,7 @@ namespace rogue {
 // dipakai lapisan core.
 enum class ColorId {
   Default,
-  Dim,         // dinding (UI menggambarnya sebagai blok penuh)
+  Dim,         // dinding (UI menggambarnya sebagai blok Aero)
   Yellow,      // tangga
   Cyan,        // pemain
   Red,         // peluru

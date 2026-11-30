@@ -220,15 +220,17 @@ void MenuScreen::onStart() {
 void MenuScreen::draw(ICanvas& canvas) const {
   const Rgb accent = theme::kAquaBottom;
   const Rgb ink = colorOf(ColorId::Default);
-  const Rgb dim = colorOf(ColorId::Dim);
-  const Rgb red = colorOf(ColorId::Red);
+  // Token teks UI: teks redup dan pesan galat tidak lagi memakai warna
+  // entitas (ColorId::Dim/Red) supaya kontrasnya di atas kaca >= 4,5:1.
+  const Rgb muted = theme::kTextMuted;
+  const Rgb danger = theme::kTextDanger;
   const bool valid = validationMessage().empty();
 
   theme::background(canvas, kWindowW, 680);
   theme::window(canvas, kPanelX, kPanelY, kPanelW, kPanelH, "Rogue n Hell");
   centered(canvas, "R O G U E   N   H E L L", kPanelY + 40, kTitleSize, accent);
   centered(canvas, "Real-time roguelike bullet hell. The walls don't apologize.",
-           kPanelY + 78, kTextSize, dim);
+           kPanelY + 78, kTextSize, muted);
 
   auto field = [&](const char* label, int y, const std::string& value, bool focused) {
     canvas.text(label, kLabelX, y + 8, kTextSize, ink);
@@ -254,7 +256,7 @@ void MenuScreen::draw(ICanvas& canvas) const {
   field("Name", kNameY, name_, focus_ == Focus::Name);
   field("Seed", kSeedY, seed_, focus_ == Focus::Seed);
   if (seed_.empty() && focus_ != Focus::Seed) {
-    canvas.text("empty = random", kFieldX + 10, kSeedY + 10, kSmallSize, dim);
+    canvas.text("empty = random", kFieldX + 10, kSeedY + 10, kSmallSize, muted);
   }
 
   canvas.text("Difficulty", kLabelX, kLevelY + 8, kTextSize, ink);
@@ -271,7 +273,7 @@ void MenuScreen::draw(ICanvas& canvas) const {
                              theme::kSilverDark);
     }
     canvas.text(kDifficultyNames[i], x + 10, kLevelY + 8, kTextSize,
-                selected ? ink : dim);
+                selected ? ink : muted);
   }
 
   // Galat validasi hanya tampil setelah pemain menyentuh field Name, supaya
@@ -284,12 +286,12 @@ void MenuScreen::draw(ICanvas& canvas) const {
   if (!error.empty()) {
     canvas.text(theme::fit(canvas, "! " + error, kSmallSize,
                            kBoardX - kLabelX - 20),
-                kLabelX, kErrorY, kSmallSize, red);
+                kLabelX, kErrorY, kSmallSize, danger);
   }
 
   if (!valid && nameTouched_) {
     canvas.strokeRoundRect(kButtonX - 2, kStartY - 2, kButtonW + 4,
-                           kButtonH + 4, (kButtonH + 4) / 2.0f, red);
+                           kButtonH + 4, (kButtonH + 4) / 2.0f, danger);
   }
   theme::button(canvas, kButtonX, kStartY, kButtonW, kButtonH, "Start",
                 kTextSize, focus_ == Focus::Start && valid, valid);
@@ -302,7 +304,7 @@ void MenuScreen::draw(ICanvas& canvas) const {
   const int boardInner = kBoardW - 2 * kBoardPadding;
   int by = kBoardY + theme::kTitleBarH + 14;
   if (top_.empty()) {
-    canvas.text("(no scores yet)", kBoardX + kBoardPadding, by, kTextSize, dim);
+    canvas.text("(no scores yet)", kBoardX + kBoardPadding, by, kTextSize, muted);
   }
   for (std::size_t i = 0; i < top_.size() && i < kCompactRows; ++i) {
     const std::string score = std::to_string(top_[i].score);
@@ -317,20 +319,20 @@ void MenuScreen::draw(ICanvas& canvas) const {
   }
   if (!top_.empty()) {
     canvas.text("Top 5 - open Leaderboard for all",
-                kBoardX + kBoardPadding, kBoardY + kBoardH - 40, kSmallSize, dim);
+                kBoardX + kBoardPadding, kBoardY + kBoardH - 40, kSmallSize, muted);
   }
 
   if (!context_.musicStatus.empty()) {
-    centered(canvas, context_.musicStatus, kPanelY + kPanelH - 80, kSmallSize, dim);
+    centered(canvas, context_.musicStatus, kPanelY + kPanelH - 80, kSmallSize, muted);
   }
   // Pesan sekali pakai dari layar sebelumnya (mis. "Score saved: 1234").
   // `centered` memotong teks panjang dengan theme::fit.
   if (!notice_.empty()) {
-    centered(canvas, notice_, kPanelY + kPanelH - 60, kSmallSize, dim);
+    centered(canvas, notice_, kPanelY + kPanelH - 60, kSmallSize, muted);
   }
   centered(canvas,
            "Tab/Arrows: focus  Left/Right: difficulty  Enter: select  Esc: quit",
-           kPanelY + kPanelH - 36, kSmallSize, dim);
+           kPanelY + kPanelH - 36, kSmallSize, muted);
 }
 
 }  // namespace rogue
