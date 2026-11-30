@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -256,23 +257,29 @@ void testCorruptLinesThrow() {
 
 void testCorruptFileDoesNotCrashBoardReload() {
   const fs::path path = tempFile("rusak2.txt");
-  writeRaw(path, "rusak\n");
+  writeRaw(path, "100|Budi|G\n");  // satu baris sah
   FileScoreStore store(path.string());
   ScoreBoard board(store);
-  board.add(ScoreEntry{"Budi", 1, "G"});  // add tidak memuat; hanya menyimpan
-  fs::remove(path);
+  board.reload();
+  CHECK_EQ(board.top().size(), static_cast<std::size_t>(1));
 
-  // Baris rusak dilewati: reload tidak melempar dan papan tetap berjalan.
+  // Baris rusak dilewati: reload tidak melempar, dan papan lama tetap ada
+  // (baris sah yang ditulis di atas masih terbaca dan menggantikan isi lama).
+  writeRaw(path, "rusak\n200|Sari|G\n");
+  board.reload();
+  CHECK_EQ(board.top().size(), static_cast<std::size_t>(1));
+  if (!board.top().empty()) CHECK_EQ(board.top()[0].name, std::string("Sari"));
+
+  // Berkas tanpa baris sah: papan jadi kosong, tidak melempar.
   writeRaw(path, "rusak\n");
-  ScoreBoard other(store);
-  other.reload();
-  CHECK(other.top().empty());  // tidak ada baris yang sah
+  board.reload();
+  CHECK(board.top().empty());
   fs::remove(path);
 }
 
 // Baris rusak dilewati: papan skor tetap jalan dan simpan berikutnya berhasil.
 void testCorruptLineIsSkipped() {
-  const fs::path path = fs::temp_directory_path() / "rogue_scores_corrupt.txt";
+  const fs::path path = tempFile("corrupt.txt");
   { std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out << "100|Budi|Gelar\n"
         << "baris rusak tanpa pemisah\n"
@@ -291,7 +298,7 @@ void testCorruptLineIsSkipped() {
 
 // Mode ketat: baris rusak tetap melempar (dipakai audit keamanan).
 void testStrictLoadThrowsOnCorruptLine() {
-  const fs::path path = fs::temp_directory_path() / "rogue_scores_strict.txt";
+  const fs::path path = tempFile("strict.txt");
   { std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out << "baris rusak\n"; }
   FileScoreStore store(path.string());
@@ -302,12 +309,32 @@ void testStrictLoadThrowsOnCorruptLine() {
 // Path yang bukan berkas biasa (direktori) harus dibaca sebagai galat, bukan
 // "belum ada skor" — supaya permainan tidak menimpa berkas yang tak bisa dibaca.
 void testDirectoryPathIsAnError() {
-  const fs::path dir = fs::temp_directory_path() / "rogue_scores_dir";
+  const fs::path dir = tempFile("scores_dir");
   fs::create_directories(dir);
   FileScoreStore store(dir.string());
   CHECK_THROWS(store.load(), ScoreFileException);
   CHECK_THROWS(store.save({ScoreEntry{"Budi", 10, "Gelar"}}), ScoreFileException);
   fs::remove_all(dir);
+}
+
+// Penulisan gagal (tmp tak bisa dibuka) tidak boleh menyentuh leaderboard lama.
+void testFailedSaveKeepsOldLeaderboard() {
+  const fs::path path = tempFile("gagal_tulis.txt");
+  const fs::path tmp = fs::path(path.string() + ".tmp");
+  const std::string original = "300|Sari|Lama\n200|Budi|Lama\n";
+  writeRaw(path, original);
+  // Sisa tmp berupa direktori membuat ofstream gagal dibuka.
+  fs::create_directory(tmp);
+
+  FileScoreStore store(path.string());
+  CHECK_THROWS(store.save({ScoreEntry{"Baru", 1, "G"}}), ScoreFileException);
+
+  std::ifstream in(path, std::ios::binary);
+  std::string content((std::istreambuf_iterator<char>(in)),
+                      std::istreambuf_iterator<char>());
+  CHECK_EQ(content, original);
+  fs::remove_all(tmp);
+  fs::remove(path);
 }
 
 // Penulisan atomik: tidak ada berkas .tmp yang tertinggal setelah save sukses,
@@ -430,5 +457,6 @@ int main() {
   testDirectoryPathIsAnError();
   testSaveLeavesNoTempFile();
   testSaveIgnoresStaleTempFile();
+  testFailedSaveKeepsOldLeaderboard();
   return check_summary();
 }

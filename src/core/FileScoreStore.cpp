@@ -109,45 +109,57 @@ void FileScoreStore::save(const std::vector<ScoreEntry>& entries) {
   // Tulis ke berkas sementara dulu; berkas asli hanya diganti setelah lengkap.
   const std::filesystem::path target(path_);
   const std::filesystem::path tmp(path_ + ".tmp");
+  const std::filesystem::path backup(path_ + ".bak");
   std::error_code ec;
+
+  // Hapus berkas sementara lalu lempar galat; dipakai di setiap jalur gagal.
+  auto fail = [&tmp](const std::string& message) {
+    std::error_code cleanupEc;
+    std::filesystem::remove(tmp, cleanupEc);
+    throw ScoreFileException(message);
+  };
+
   {
     std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-    if (!out.is_open()) {
-      throw ScoreFileException("Failed to open score file for writing.");
-    }
+    if (!out.is_open()) fail("Failed to open score file for writing.");
     for (const ScoreEntry& entry : entries) {
       out << entry.score << '|' << entry.name << '|' << entry.title << '\n';
     }
     out.flush();
     if (!out.good()) {
       out.close();
-      std::filesystem::remove(tmp, ec);
-      throw ScoreFileException("Failed to write score file.");
+      fail("Failed to write score file.");
     }
   }
 
-  // Ganti berkas asli. Jika rename gagal dan target berkas biasa, hapus target
-  // lalu coba lagi (jalur cadangan untuk platform yang tak mengganti otomatis).
-  // Target yang bukan berkas biasa (mis. direktori) tidak pernah dihapus.
   std::filesystem::rename(tmp, target, ec);
-  if (ec) {
-    std::error_code kindEc;
-    if (std::filesystem::is_regular_file(target, kindEc)) {
-      std::error_code removeEc;
-      std::filesystem::remove(target, removeEc);
-      std::error_code retryEc;
-      std::filesystem::rename(tmp, target, retryEc);
-      if (retryEc) {
-        std::error_code cleanupEc;
-        std::filesystem::remove(tmp, cleanupEc);
-        throw ScoreFileException("Failed to replace score file: " + retryEc.message());
-      }
-    } else {
-      std::error_code cleanupEc;
-      std::filesystem::remove(tmp, cleanupEc);
-      throw ScoreFileException("Failed to replace score file: " + ec.message());
-    }
+  if (!ec) return;
+
+  // Rename langsung gagal. Jalur cadangan hanya untuk berkas biasa: target
+  // dipindah ke .bak (bukan dihapus), lalu tmp diganti ke target. Jika itu
+  // juga gagal, .bak dikembalikan sehingga leaderboard lama tetap utuh.
+  std::error_code kindEc;
+  if (!std::filesystem::is_regular_file(target, kindEc)) {
+    fail("Failed to replace score file: " + ec.message());
   }
+
+  std::error_code backupEc;
+  std::filesystem::remove(backup, backupEc);  // sisa percobaan lama
+  std::filesystem::rename(target, backup, backupEc);
+  if (backupEc) {
+    fail("Failed to replace score file: " + backupEc.message());
+  }
+
+  std::error_code retryEc;
+  std::filesystem::rename(tmp, target, retryEc);
+  if (retryEc) {
+    std::error_code restoreEc;
+    std::filesystem::rename(backup, target, restoreEc);  // kembalikan isi lama
+    fail("Failed to replace score file: " + retryEc.message());
+  }
+
+  std::error_code removeBackupEc;
+  std::filesystem::remove(backup, removeBackupEc);
 }
 
 }  // namespace rogue
