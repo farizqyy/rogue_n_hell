@@ -831,6 +831,56 @@ void testHiccupsMovesPlayerWithoutInput() {
   CHECK(farthest > 0.3f);
 }
 
+// Status penghitung: setiap tick status memanggil modifyMove sekali, jadi
+// jumlah panggilan = jumlah tick status yang terjadi.
+class CountingStatus : public StatusEffect {
+ public:
+  CountingStatus() : StatusEffect(5.0f) {}
+  std::string name() const override { return "Counting"; }
+  Dir modifyMove(Dir requested, Rng& /*rng*/) override {
+    ++ticks;
+    return requested;
+  }
+  int ticks = 0;
+};
+
+// Sisa detik status tidak hilang: kadens status sama pada dt kecil dan besar.
+void testStatusCadenceIndependentOfFrameRate() {
+  // Empat detik simulasi: 240 frame @ 1/60 dan 40 frame @ 0,1 (dt maksimum).
+  // Kadens 0,25 s berarti 16 tick; reset ke nol akan membuat frame 0,1 s
+  // hanya mendapat 13 tick.
+  GameController fine;
+  fine.startRun("Budi", "5", Difficulty::Mudah);
+  auto fineStatus = std::make_unique<CountingStatus>();
+  CountingStatus* fineCount = fineStatus.get();
+  playerOf(fine).addStatus(std::move(fineStatus));
+  mutableDungeon(fine).tile(fine.playerPos()).setSafe(true);
+  for (int i = 0; i < 240 && !fine.isOver(); ++i) fine.update(1.0f / 60.0f, Vec2{});
+
+  GameController coarse;
+  coarse.startRun("Budi", "5", Difficulty::Mudah);
+  auto coarseStatus = std::make_unique<CountingStatus>();
+  CountingStatus* coarseCount = coarseStatus.get();
+  playerOf(coarse).addStatus(std::move(coarseStatus));
+  mutableDungeon(coarse).tile(coarse.playerPos()).setSafe(true);
+  for (int i = 0; i < 40 && !coarse.isOver(); ++i) coarse.update(0.1f, Vec2{});
+
+  CHECK_EQ(fineCount->ticks, 16);
+  CHECK_EQ(coarseCount->ticks, 16);
+}
+
+// Frame yang turun lantai tetap mengurangi status (tick sebelum descend).
+void testDescendFrameStillTicksStatus() {
+  GameController c;
+  c.startRun("Budi", "3", Difficulty::Normal);
+  playerOf(c).addStatus(std::make_unique<Hiccups>(0.05f));
+  playerOf(c).setPos(mutableDungeon(c).stairs());
+  c.update(0.1f, Vec2{});
+
+  CHECK_EQ(c.depth(), 2);
+  CHECK(c.statusNames().empty());
+}
+
 void testScrollUseAddsScore() {
   GameController c;
   c.startRun("Budi", "5", Difficulty::Mudah);
@@ -1131,6 +1181,8 @@ int main() {
   testDeathByBullet();
   testGiveUpEndsRun();
   testStatusExpiresWithTime();
+  testStatusCadenceIndependentOfFrameRate();
+  testDescendFrameStillTicksStatus();
   testHiccupsMovesPlayerWithoutInput();
   testScrollUseAddsScore();
   testBulletHitReducesScore();

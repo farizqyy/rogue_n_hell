@@ -339,21 +339,24 @@ void GameController::update(float dt, Vec2 move) {
   moveBody(move, dt);
   followWithPetRock(dt);
   openChestsOnContact();
+
+  // I-frame dan status tetap berkurang pada frame yang turun lantai.
+  if (invulnerable_ > 0.0f) {
+    invulnerable_ = std::max(0.0f, invulnerable_ - dt);
+  }
+  tickStatuses(dt);
+
   if (descendIfOnStairs()) return;  // lantai baru: mulai bersih
 
   pattern_->update(dt, bullets_, *dungeon_);
   bullets_.advance(dt, *dungeon_);
 
-  if (invulnerable_ > 0.0f) {
-    invulnerable_ = std::max(0.0f, invulnerable_ - dt);
-  }
+  // Uji tabrakan tetap setelah advance, jadi tidak ada perubahan perilaku hit.
   if (invulnerable_ <= 0.0f) {
     if (bullets_.removeHits(player().body(), kPlayerHitRadius) > 0) {
       damagePlayer();
     }
   }
-
-  tickStatuses(dt);
 }
 
 void GameController::applyStatuses(float dt, Vec2& move) {
@@ -370,7 +373,9 @@ void GameController::applyStatuses(float dt, Vec2& move) {
 
   statusClock_ += dt;
   if (statusClock_ < kStatusInterval) return;
-  statusClock_ = 0.0f;
+  // Kurangi, bukan reset: sisa detik tidak hilang, jadi kadens status sama
+  // di 20 fps maupun 144 fps.
+  statusClock_ -= kStatusInterval;
 
   const Dir dominant = dominantDir(move);
   Dir dir = dominant;
