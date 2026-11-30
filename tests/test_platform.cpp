@@ -1,8 +1,10 @@
 // Tes lapisan raylib. Butuh display (jalankan di bawah xvfb-run); tanpa
 // display tes dilewati (SKIP) supaya ctest tetap hijau di mesin headless.
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <memory>
+#include <system_error>
 #include <vector>
 
 #include <raylib.h>
@@ -26,11 +28,41 @@
 
 using namespace rogue;
 
+namespace {
+
+// Pindah direktori kerja dan mengembalikannya saat keluar scope, bahkan bila
+// assertion gagal. Direktori sementara sekaligus dihapus.
+class CwdGuard {
+ public:
+  explicit CwdGuard(const std::filesystem::path& dir)
+      : previous_(std::filesystem::current_path()), dir_(dir) {
+    std::filesystem::current_path(dir_);
+  }
+  ~CwdGuard() {
+    std::error_code ec;
+    std::filesystem::current_path(previous_, ec);
+    std::filesystem::remove_all(dir_, ec);
+  }
+  CwdGuard(const CwdGuard&) = delete;
+  CwdGuard& operator=(const CwdGuard&) = delete;
+
+ private:
+  std::filesystem::path previous_;
+  std::filesystem::path dir_;
+};
+
+}  // namespace
+
 // Font harus ditemukan dari direktori kerja lain lewat
-// GetApplicationDirectory(); kalau tidak ketemu, kanvas tetap jalan dengan
-// font bawaan raylib.
+// GetApplicationDirectory(). Direktori kerja dipindah ke folder kosong tanpa
+// assets/fonts, sehingga hanya kandidat direktori aplikasi yang bisa berhasil.
 void testFontFoundRegardlessOfWorkingDirectory() {
+  const std::filesystem::path emptyDir =
+      std::filesystem::temp_directory_path() / "rogue_n_hell_cwd_test";
+  std::filesystem::create_directories(emptyDir);
+  CwdGuard guard(emptyDir);
   RaylibCanvas canvas;
+  CHECK(canvas.usingBundledFont());
   CHECK(canvas.textWidth("Test", 20) > 0);
 }
 

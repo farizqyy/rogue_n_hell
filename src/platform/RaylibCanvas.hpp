@@ -18,6 +18,8 @@ class RaylibCanvas : public ICanvas {
   // akan membuat dua pemilik dan unload ganda.
   RaylibCanvas(const RaylibCanvas&) = delete;
   RaylibCanvas& operator=(const RaylibCanvas&) = delete;
+  // true bila font TTF bundel berhasil dimuat (bukan font bawaan raylib).
+  bool usingBundledFont() const { return fontLoaded_; }
 
   void fillRect(int x, int y, int w, int h, Rgb color) override;
   void strokeRect(int x, int y, int w, int h, Rgb color) override;
