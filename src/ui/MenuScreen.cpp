@@ -36,8 +36,6 @@ constexpr int kLeaderboardY = 440;
 constexpr int kQuitY = 490;
 constexpr int kButtonW = 200;
 constexpr int kButtonH = 40;
-constexpr int kLevelOptionW = 74;
-constexpr int kLevelOptionGap = 4;
 
 constexpr int kBoardX = 500;
 constexpr int kBoardY = 180;
@@ -217,6 +215,33 @@ void MenuScreen::onStart() {
   }
 }
 
+void MenuScreen::drawDifficultyRow(ICanvas& canvas, bool focused) const {
+  for (int i = 0; i < 3; ++i) {
+    const int x = kFieldX + i * kLevelOptionW;
+    const int w = kLevelOptionW - kLevelOptionGap;
+    const bool selected = i == difficulty_;
+    const float chipRadius = kFieldH / 2.0f;
+    // Semua opsi punya chip; yang terpilih jadi gel limau.
+    const Rgb face = selected ? (focused ? theme::kLeaf : theme::kSilver)
+                              : theme::kGlass;
+    canvas.fillRoundRect(x, kLevelY, w, kFieldH, chipRadius, face);
+    if (selected) {
+      theme::gloss(canvas, x, kLevelY, w, kFieldH, face);
+      canvas.strokeRoundRect(x, kLevelY, w, kFieldH, chipRadius, theme::kSilverDark);
+    } else {
+      canvas.strokeRoundRect(x, kLevelY, w, kFieldH, chipRadius, theme::kEdge);
+    }
+    if (focused) {
+      canvas.strokeRoundRect(x - 1, kLevelY - 1, w + 2, kFieldH + 2,
+                             chipRadius + 1.0f, theme::kAquaTop);
+    }
+    // Label dipotong theme::fit supaya tidak pernah meluber dari chipnya.
+    const std::string shown = theme::fit(canvas, kDifficultyNames[i], kTextSize, w - 12);
+    canvas.text(shown, x + 6, kLevelY + 8, kTextSize,
+                selected ? theme::kInk : theme::kTextMuted);
+  }
+}
+
 void MenuScreen::draw(ICanvas& canvas) const {
   const Rgb accent = theme::kAquaBottom;
   const Rgb ink = colorOf(ColorId::Default);
@@ -260,21 +285,7 @@ void MenuScreen::draw(ICanvas& canvas) const {
   }
 
   canvas.text("Difficulty", kLabelX, kLevelY + 8, kTextSize, ink);
-  for (int i = 0; i < 3; ++i) {
-    const int x = kFieldX + i * kLevelOptionW;
-    const int w = kLevelOptionW - kLevelOptionGap;
-    const bool selected = i == difficulty_;
-    if (selected) {
-      const Rgb face = focus_ == Focus::Difficulty ? theme::kLeaf : theme::kSilver;
-      const float chipRadius = kFieldH / 2.0f;
-      canvas.fillRoundRect(x, kLevelY, w, kFieldH, chipRadius, face);
-      theme::gloss(canvas, x, kLevelY, w, kFieldH, face);
-      canvas.strokeRoundRect(x, kLevelY, w, kFieldH, chipRadius,
-                             theme::kSilverDark);
-    }
-    canvas.text(kDifficultyNames[i], x + 10, kLevelY + 8, kTextSize,
-                selected ? ink : muted);
-  }
+  drawDifficultyRow(canvas, focus_ == Focus::Difficulty);
 
   // Galat validasi hanya tampil setelah pemain menyentuh field Name, supaya
   // layar pertama tidak terbaca sebagai pesan error. Pesan sistem (mis.
@@ -300,9 +311,15 @@ void MenuScreen::draw(ICanvas& canvas) const {
   theme::button(canvas, kButtonX, kQuitY, kButtonW, kButtonH, "Quit",
                 kTextSize, focus_ == Focus::Quit);
 
-  theme::window(canvas, kBoardX, kBoardY, kBoardW, kBoardH, "Leaderboard");
+  // Pratinjau leaderboard: panel kaca dengan strip header gel, bukan window
+  // bersarang di dalam window menu.
+  theme::panel(canvas, kBoardX, kBoardY, kBoardW, kBoardH);
+  // Strip header gel: judul board tanpa chrome window kedua.
+  canvas.fillRoundRect(kBoardX + 2, kBoardY + 2, kBoardW - 4, 24, 6.0f,
+                       theme::kAquaTop);
+  canvas.text("Leaderboard", kBoardX + 14, kBoardY + 6, kSmallSize, theme::kTitleText);
   const int boardInner = kBoardW - 2 * kBoardPadding;
-  int by = kBoardY + theme::kTitleBarH + 14;
+  int by = kBoardY + 34;
   if (top_.empty()) {
     canvas.text("(no scores yet)", kBoardX + kBoardPadding, by, kTextSize, muted);
   }

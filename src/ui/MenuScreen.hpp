@@ -15,11 +15,20 @@ class MenuScreen : public IScreen {
  public:
   explicit MenuScreen(AppContext& context);
 
+  // Geometri baris kesulitan (segmented control): jarak antar chip dan
+  // celah di antaranya. Diekspos supaya tes pratinjau memakai angka yang
+  // sama dengan yang digambar.
+  static constexpr int kLevelOptionW = 84;
+  static constexpr int kLevelOptionGap = 4;
+
   void update(const InputFrame& input) override;
   void draw(ICanvas& canvas) const override;
 
  private:
   enum class Focus { Name, Seed, Difficulty, Start, Leaderboard, Quit };
+
+  // Baris kesulitan sebagai segmented control: ketiga opsi punya chip.
+  void drawDifficultyRow(ICanvas& canvas, bool focused) const;
 
   std::vector<Focus> focusOrder() const;
   void moveFocus(int delta);
