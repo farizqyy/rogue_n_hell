@@ -106,10 +106,13 @@ void testShowsSummary() {
   const RecordingCanvas canvas = render(screen);
   const RunSummary s = fx.controller.summary();
   CHECK(canvas.hasText("GAME OVER"));
-  CHECK(canvas.hasText("Player : Tester"));
-  CHECK(canvas.hasText("Score  : " + std::to_string(s.score)));
-  CHECK(canvas.hasText("Floor  : " + std::to_string(s.depth)));
-  CHECK(canvas.hasText("Title  : "));
+  CHECK(canvas.hasText("Player"));
+  CHECK(canvas.hasText("Tester"));
+  CHECK(canvas.hasText("Score"));
+  CHECK(canvas.hasText(std::to_string(s.score)));
+  CHECK(canvas.hasText("Floor"));
+  CHECK(canvas.hasText(std::to_string(s.depth)));
+  CHECK(canvas.hasText("Title"));
   CHECK(canvas.hasText("Leaderboard"));
   CHECK(canvas.hasText("Play Again"));
   CHECK(canvas.hasText("Menu"));
@@ -144,6 +147,31 @@ void testAchievementsAndStats() {
   CHECK(!canvas.hasText("(none yet"));
   CHECK(canvas.hasText("Steps"));
   CHECK(canvas.hasText("Times hit a wall"));
+}
+
+// Nilai statistik harus rata kanan pada kolom yang sama, bukan hasil spasi.
+void testStatValuesShareOneColumn() {
+  MemoryStore store;
+  Fixture fx(store);
+  GameOverScreen screen(fx.context);
+  const RecordingCanvas canvas = render(screen);
+  // Label tanpa padding spasi manual.
+  CHECK(canvas.hasText("Steps"));
+  CHECK(canvas.hasText("Distance (fake m)"));
+  CHECK(canvas.hasText("Times hit a wall"));
+  CHECK(!canvas.hasText("  Steps                : "));
+  CHECK(!canvas.hasText("Score  : "));
+  // Semua angka di panel kiri rata kanan pada kolom yang sama.
+  std::vector<int> rights;
+  for (const auto& t : canvas.texts()) {
+    if (t.x >= 580 || t.text.empty()) continue;  // hanya panel kiri
+    bool digits = true;
+    for (char ch : t.text)
+      if (ch < '0' || ch > '9') digits = false;
+    if (digits) rights.push_back(t.x + t.w);
+  }
+  CHECK(rights.size() >= 3);
+  for (int r : rights) CHECK(r == rights[0]);
 }
 
 void testButtons() {
@@ -254,6 +282,7 @@ int main() {
   testShowsSummary();
   testScoreSavedExactlyOnce();
   testAchievementsAndStats();
+  testStatValuesShareOneColumn();
   testButtons();
   testFullBoardFits();
   testBoardKeepsScoreWithWideFont();

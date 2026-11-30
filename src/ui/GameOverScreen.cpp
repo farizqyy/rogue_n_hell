@@ -1,5 +1,6 @@
 #include "ui/GameOverScreen.hpp"
 
+#include <cstddef>
 #include <random>
 #include <string>
 
@@ -28,6 +29,19 @@ constexpr int kButtonW = 170;
 constexpr int kButtonH = 44;
 constexpr int kAgainX = 300;
 constexpr int kMenuX = 490;
+
+// Kolom nilai statistik: nilai rata kanan di sini, label rata kiri di kLeftX + 20.
+constexpr int kStatValueX = kLeftX + 320;
+// Batas achievement yang digambar; sisanya diringkas menjadi "(+N more)".
+constexpr std::size_t kMaxAchievementRows = 6;
+
+// Satu baris label + nilai; nilai dirapatkan ke kanan pada kolom kStatValueX.
+void drawRow(ICanvas& canvas, int x, int y, const std::string& label, const std::string& value,
+             Rgb labelColor, Rgb valueColor) {
+  canvas.text(label, x, y, kTextSize, labelColor);
+  const int vw = canvas.textWidth(value, kTextSize);
+  canvas.text(value, kStatValueX - vw, y, kTextSize, valueColor);
+}
 
 }  // namespace
 
@@ -102,26 +116,37 @@ void GameOverScreen::draw(ICanvas& canvas) const {
   canvas.text(over, kLeftX + (kLeftW - canvas.textWidth(over, 32)) / 2, y, 32,
               danger);
   y += 52;
-  canvas.text(theme::fit(canvas, "Player : " + context_.controller.playerName(), kTextSize, leftInner),
-              x, y, kTextSize, white);
+  // Nilai teks dirapatkan ke batas kiri kolom nilai, agar tidak menabrak label.
+  const int valueMaxW = kStatValueX - x - 100;
+  drawRow(canvas, x, y, "Player", theme::fit(canvas, context_.controller.playerName(), kTextSize, valueMaxW),
+          white, white);
   y += kLine;
-  canvas.text("Score  : " + std::to_string(s.score), x, y, kTextSize, white);
+  drawRow(canvas, x, y, "Score", std::to_string(s.score), white, white);
   y += kLine;
-  canvas.text("Floor  : " + std::to_string(s.depth), x, y, kTextSize, white);
+  drawRow(canvas, x, y, "Floor", std::to_string(s.depth), white, white);
   y += kLine;
-  canvas.text(theme::fit(canvas, "Title  : " + title_, kTextSize, leftInner), x, y, kTextSize, accent);
+  drawRow(canvas, x, y, "Title", theme::fit(canvas, title_, kTextSize, valueMaxW), accent, accent);
   y += kLine + 10;
 
   canvas.text("Achievements:", x, y, kTextSize, white);
   y += kLine;
-  bool any = false;
+  std::size_t shown = 0;
+  std::size_t extra = 0;
   for (const auto& a : context_.achievements) {
     if (!a->unlocked()) continue;
-    any = true;
+    if (shown >= kMaxAchievementRows) {
+      ++extra;
+      continue;
+    }
+    ++shown;
     canvas.text(theme::fit(canvas, "  * " + a->title(), kTextSize, leftInner), x, y, kTextSize, white);
     y += kLine;
   }
-  if (!any) {
+  if (extra > 0) {
+    canvas.text("  (+" + std::to_string(extra) + " more)", x, y, kTextSize, muted);
+    y += kLine;
+  }
+  if (shown == 0 && extra == 0) {
     canvas.text("  (none yet, sadly)", x, y, kTextSize, muted);
     y += kLine;
   }
@@ -132,13 +157,11 @@ void GameOverScreen::draw(ICanvas& canvas) const {
   const struct {
     const char* label;
     const char* key;
-  } stats[] = {{"  Steps                : ", "langkah"},
-               {"  Distance (fake m)    : ", "meter_fiktif"},
-               {"  Times hit a wall     : ", "tabrak_tembok"}};
+  } stats[] = {{"Steps", "langkah"},
+               {"Distance (fake m)", "meter_fiktif"},
+               {"Times hit a wall", "tabrak_tembok"}};
   for (const auto& st : stats) {
-    canvas.text(theme::fit(canvas, st.label + std::to_string(context_.stats.get(st.key)), kTextSize,
-                    leftInner),
-                x, y, kTextSize, white);
+    drawRow(canvas, x, y, st.label, std::to_string(context_.stats.get(st.key)), white, white);
     y += kLine;
   }
 
