@@ -341,15 +341,22 @@ void testInputMapsToController() {
   CHECK(moved);
   // 0,4 detik setelah pesan: pesan HARUS masih ada (dulu hilang seketika).
   CHECK(render(screen).hasText("! Item not found."));
-  // Setelah timer 1,5 detik habis, pesan hilang.
-  for (int i = 0; i < 20; ++i) screen.update(held(0, 0, 0.1f));
-  CHECK(!render(screen).hasText("! Item not found."));
 
-  // Pakai item: Potion di slot 1.
+  // Pakai item: Potion di slot 1. Item yang berhasil dipakai tidak menghapus pesan.
   fx.me().inventory().clear();
   fx.me().inventory().push_back(std::make_shared<Potion>());
   screen.update(typed("1"));
   CHECK(fx.me().inventory().empty());
+  CHECK(render(screen).hasText("! Item not found."));
+
+  // Waktu nyata 1,3 detik total: sisa timer 0,2 detik. Frame 0,9 detik memakai
+  // dt asli, bukan dt yang dijepit controller (0,1 detik).
+  screen.update(held(0, 0, GameScreen::kMessageSeconds - 0.4f - 0.2f));
+  CHECK(render(screen).hasText("! Item not found."));
+  // Frame 0,25 detik menghabiskan sisa 0,2 detik: pesan hilang. Dengan dt
+  // yang dijepit (0,1) sisa 0,1 detik dan pesan masih ada.
+  screen.update(held(0, 0, 0.25f));
+  CHECK(!render(screen).hasText("! Item not found."));
 }
 
 // Footer tidak boleh mengklaim "save" yang belum diketahui hasilnya.
@@ -469,7 +476,44 @@ void testEscapeRecordsScoreAndReturnsToMenu() {
   CHECK_EQ(fx.store.load().size(), before + 1);
   CHECK(fx.screens.applyPending());
   CHECK_EQ(fx.lastScreenRequested, ScreenId::Menu);
-  CHECK(fx.context.notice.rfind("Score saved: ", 0) == 0);
+
+  // Pesan harus memuat skor yang benar-benar tersimpan.
+  const int score = fx.controller.summary().score;
+  CHECK_EQ(fx.context.notice, "Score saved: " + std::to_string(score));
+  bool stored = false;
+  for (const ScoreEntry& entry : fx.store.load())
+    if (entry.score == score) stored = true;
+  CHECK(stored);
+}
+
+// Penyimpanan gagal (path berupa direktori, jadi load() melempar) harus
+// dilaporkan lewat notice, bukan dibuang diam-diam.
+void testEscapeReportsScoreSaveFailure() {
+  const std::string dir = "test_gamescreen_scores_dir";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  std::filesystem::create_directory(dir);
+
+  {
+    GameController controller;
+    controller.startRun("Tester", "7", Difficulty::Mudah);
+    FileScoreStore store{dir};
+    ScoreBoard board{store};
+    Rng rng{1};
+    ScoreService scores{board, rng};
+    StatsTracker stats;
+    std::vector<std::unique_ptr<Achievement>> achievements;
+    ScreenManager screens;
+    AppContext context{controller, board, scores, screens, stats, achievements,
+                       "", Difficulty::Normal, {}, ""};
+    GameScreen screen(context);
+
+    CHECK(screen.onEscape());
+    CHECK(context.notice.rfind("Score not saved: ", 0) == 0);
+    CHECK(context.notice.size() > std::string("Score not saved: ").size());
+  }
+
+  std::filesystem::remove_all(dir, ec);
 }
 
 }  // namespace
@@ -494,5 +538,6 @@ int main() {
   testHealDoesNotTriggerHitEffects();
   testEscapeRecordsScoreAndReturnsToMenu();
   testFooterDoesNotClaimSave();
+  testEscapeReportsScoreSaveFailure();
   return check_summary();
 }

@@ -154,7 +154,6 @@ void GameScreen::update(const InputFrame& input) {
   bool advanced = false;
   try {
     context_.controller.update(input.dt, Vec2{input.moveX, input.moveY});
-    if (messageTimer_ <= 0.0f) message_.clear();
     advanced = true;
   } catch (const GameException& error) {
     message_ = error.what();
@@ -178,7 +177,7 @@ void GameScreen::update(const InputFrame& input) {
       if (ch < '1' || ch > '9') continue;
       try {
         context_.controller.useItem(static_cast<std::size_t>(ch - '1'));
-        message_.clear();
+        if (messageTimer_ <= 0.0f) message_.clear();
       } catch (const GameException& error) {
         message_ = error.what();
         messageTimer_ = kMessageSeconds;
