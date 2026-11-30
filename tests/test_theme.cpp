@@ -58,10 +58,12 @@ void testTextContrast() {
   CHECK(contrast(theme::kTextDanger, theme::kGlass) >= 4.5);
   CHECK(contrast(theme::kTextAccent, theme::kGlass) >= 4.5);
   CHECK(contrast(theme::kTextDisabled, theme::kSilver) >= 4.5);
-  // kSilver hanya jadi muka tombol, jadi teks di atasnya cukup 4:1 (label
-  // besar); nilai tokennya sendiri sudah 4,42 dan 4,27 di kSilver.
-  CHECK(contrast(theme::kTextDanger, theme::kSilver) >= 4.0);
-  CHECK(contrast(theme::kTextAccent, theme::kSilver) >= 4.0);
+  // Target 4,5:1 berlaku di dua permukaan: kaca (panel) dan perak (muka
+  // tombol). Karena itu kTextDanger dan kTextAccent digelapkan menjadi
+  // #A84239 dan #7D610D — dengan nilai lama (#AE463C, #83660F) kontrasnya
+  // di kSilver hanya 4,42 dan 4,27. Ambang 4,5 di sini bukan angka bulat.
+  CHECK(contrast(theme::kTextDanger, theme::kSilver) >= 4.5);
+  CHECK(contrast(theme::kTextAccent, theme::kSilver) >= 4.5);
   CHECK(contrast(theme::kTitleText, theme::kAquaBottom) >= 3.0);
   // Teks judul (y 5..21 dari bar 26 px) berada di tengah gradasi, bukan di dasarnya:
   // uji warna paling terang di zona itu (t = 5/26 ~ 0,2), lalu komposit kilau

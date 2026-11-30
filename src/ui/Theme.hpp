@@ -30,6 +30,8 @@ extern const Rgb kShadow, kSpecular;         // bayangan dan kilau ber-alpha
 
 // Token warna TEKS UI. Terpisah dari warna entitas (lihat ui/Palette.hpp)
 // supaya teks tetap >= 4,5:1 di atas kaca meski warna entitas berubah.
+// kTextDanger dan kTextAccent digelapkan agar tetap >= 4,5:1 juga di atas
+// muka tombol kSilver, bukan hanya di atas kaca.
 extern const Rgb kTextMuted;     // teks redup, caption, header tabel
 extern const Rgb kTextDanger;    // pesan galat dan penanda bahaya
 extern const Rgb kTextAccent;    // label aksen ("Item:", "Title:")

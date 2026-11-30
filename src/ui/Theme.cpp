@@ -28,10 +28,11 @@ const Rgb kInk{15, 59, 87};              // #0F3B57
 const Rgb kShadow{10, 60, 90, 45};
 const Rgb kSpecular{255, 255, 255, 210};
 
-// Token teks UI: semua >= 4,5:1 di atas kGlass, kTextDisabled 4,8:1 di kSilver.
+// Token teks UI: kTextMuted/kTextDanger/kTextAccent >= 4,5:1 di atas kGlass
+// dan kSilver; kTextDisabled 4,8:1 di kSilver.
 const Rgb kTextMuted{85, 113, 131};     // #557183 teks redup
-const Rgb kTextDanger{174, 70, 60};     // #AE463C pesan galat
-const Rgb kTextAccent{131, 102, 15};    // #83660F label aksen
+const Rgb kTextDanger{168, 66, 57};     // #A84239 pesan galat
+const Rgb kTextAccent{125, 97, 13};     // #7D610D label aksen
 const Rgb kTextDisabled{74, 102, 117};  // #4A6675 label nonaktif
 
 // Token dinding peta: blok Aero, bukan abu-batu.
