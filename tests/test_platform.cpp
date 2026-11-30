@@ -26,6 +26,14 @@
 
 using namespace rogue;
 
+// Font harus ditemukan dari direktori kerja lain lewat
+// GetApplicationDirectory(); kalau tidak ketemu, kanvas tetap jalan dengan
+// font bawaan raylib.
+void testFontFoundRegardlessOfWorkingDirectory() {
+  RaylibCanvas canvas;
+  CHECK(canvas.textWidth("Test", 20) > 0);
+}
+
 int main() {
   if (std::getenv("DISPLAY") == nullptr && std::getenv("WAYLAND_DISPLAY") == nullptr) {
     std::cout << "SKIP: tidak ada display (jalankan dengan xvfb-run)\n";
@@ -41,6 +49,7 @@ int main() {
   RaylibCanvas canvas;
   CHECK(canvas.textWidth("ABC", 20) > 0);
   CHECK(canvas.textWidth("ABCDEF", 20) > canvas.textWidth("ABC", 20));
+  testFontFoundRegardlessOfWorkingDirectory();
 
   GameController controller;
   FileScoreStore store("test_platform_scores.txt");

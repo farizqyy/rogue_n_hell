@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <vector>
 
 #include <raylib.h>
 
@@ -19,16 +21,25 @@ float roundnessFor(int w, int h, float radius) {
 
 constexpr int kFontRasterSize = 64;
 
-// Cari font dari beberapa kemungkinan direktori kerja (repo root atau build/).
+// Cari font dari direktori kerja (repo root atau build/), lalu dari direktori
+// executable (raylib 5.5) supaya paket distribusi tetap menemukannya.
 Font loadBundledFont() {
   if (!IsWindowReady()) return Font{};
-  const char* candidates[] = {"assets/fonts/Lato-Regular.ttf",
-                              "../assets/fonts/Lato-Regular.ttf",
-                              "../../assets/fonts/Lato-Regular.ttf"};
-  for (const char* path : candidates) {
-    if (!FileExists(path)) continue;
-    Font font = LoadFontEx(path, kFontRasterSize, nullptr, 0);
-    if (font.texture.id != 0) {
+  // Kandidat: direktori kerja, lalu direktori aplikasi (raylib 5.5).
+  std::vector<std::string> candidates{"assets/fonts/Lato-Regular.ttf",
+                                      "../assets/fonts/Lato-Regular.ttf",
+                                      "../../assets/fonts/Lato-Regular.ttf"};
+  const char* appDir = GetApplicationDirectory();
+  if (appDir != nullptr) {
+    candidates.emplace_back(std::string(appDir) + "assets/fonts/Lato-Regular.ttf");
+  }
+  const Font fallback = GetFontDefault();
+  for (const std::string& path : candidates) {
+    if (!FileExists(path.c_str())) continue;
+    Font font = LoadFontEx(path.c_str(), kFontRasterSize, nullptr, 0);
+    // TTF yang gagal diparse mengembalikan font bawaan; bedakan dari font
+    // yang benar-benar termuat.
+    if (font.texture.id != 0 && font.texture.id != fallback.texture.id) {
       GenTextureMipmaps(&font.texture);
       SetTextureFilter(font.texture, TEXTURE_FILTER_TRILINEAR);
       return font;

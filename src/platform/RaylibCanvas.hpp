@@ -14,6 +14,10 @@ class RaylibCanvas : public ICanvas {
  public:
   RaylibCanvas();
   ~RaylibCanvas() override;
+  // Kanvas memegang Font (GPU texture) yang di-unload di destruktor; copy
+  // akan membuat dua pemilik dan unload ganda.
+  RaylibCanvas(const RaylibCanvas&) = delete;
+  RaylibCanvas& operator=(const RaylibCanvas&) = delete;
 
   void fillRect(int x, int y, int w, int h, Rgb color) override;
   void strokeRect(int x, int y, int w, int h, Rgb color) override;

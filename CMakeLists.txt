@@ -128,6 +128,13 @@ add_executable(rogue_n_hell ${CMAKE_SOURCE_DIR}/src/main.cpp)
 target_link_libraries(rogue_n_hell PRIVATE rogue_platform rogue_ui rogue_audio)
 rogue_warnings(rogue_n_hell)
 
+# Font GUI ikut ke samping executable agar paket distribusi menemukannya.
+add_custom_command(TARGET rogue_n_hell POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+          ${CMAKE_SOURCE_DIR}/assets/fonts
+          $<TARGET_FILE_DIR:rogue_n_hell>/assets/fonts
+  COMMENT "Menyalin font GUI ke samping executable")
+
 # Tanpa display: pesan galat dan kode keluar 1 (bukan crash). Hanya Linux/BSD
 # (di macOS display selalu ada).
 if(UNIX AND NOT APPLE)
