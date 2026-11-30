@@ -434,6 +434,61 @@ void testScoreServicePropagatesStoreFailure() {
   CHECK(board.top().empty());
 }
 
+// Pemulihan dari cadangan: kalau target hilang tapi .bak ada — crash saat
+// mengganti berkas — papan skor harus pulih dari cadangan, bukan kosong.
+void testRecoversFromBackupFile() {
+  const fs::path path = tempFile("scores_backup.txt");
+  const fs::path bak = fs::path(path.string() + ".bak");
+  fs::remove(path);
+  fs::remove(bak);
+  { std::ofstream out(bak, std::ios::binary | std::ios::trunc);
+    out << "100|Budi|Gelar\n"
+        << "50|Sari|Gelar Dua\n"; }
+
+  FileScoreStore store(path.string());
+  const auto entries = store.load();
+  CHECK_EQ(entries.size(), static_cast<std::size_t>(2));
+  CHECK_EQ(entries[0].name, std::string("Budi"));
+  CHECK_EQ(entries[1].score, 50);
+
+  // Mode ketat memulihkan juga, dan tetap melempar bila baris cadangannya rusak.
+  FileScoreStore strictStore(path.string());
+  CHECK_EQ(strictStore.loadStrict().size(), static_cast<std::size_t>(2));
+
+  // Simpan berikutnya menulis ke target dan membersihkan cadangan.
+  store.save(entries);
+  CHECK(fs::exists(path));
+  CHECK(!fs::exists(bak));
+  FileScoreStore again(path.string());
+  CHECK_EQ(again.load().size(), static_cast<std::size_t>(2));
+
+  fs::remove(path);
+  fs::remove(bak);
+}
+
+// Mode ketat: baris rusak di cadangan tetap melempar, dan mode toleran
+// melewatinya.
+void testStrictLoadThrowsOnCorruptBackup() {
+  const fs::path path = tempFile("scores_badbackup.txt");
+  const fs::path bak = fs::path(path.string() + ".bak");
+  fs::remove(path);
+  fs::remove(bak);
+  { std::ofstream out(bak, std::ios::binary | std::ios::trunc);
+    out << "100|Budi|Gelar\n"
+        << "baris rusak\n"; }
+
+  FileScoreStore strictStore(path.string());
+  CHECK_THROWS(strictStore.loadStrict(), ScoreFileException);
+
+  FileScoreStore tolerant(path.string());
+  const auto entries = tolerant.load();
+  CHECK_EQ(entries.size(), static_cast<std::size_t>(1));
+  CHECK_EQ(entries[0].name, std::string("Budi"));
+
+  fs::remove(path);
+  fs::remove(bak);
+}
+
 }  // namespace
 
 int main() {
@@ -458,5 +513,7 @@ int main() {
   testSaveLeavesNoTempFile();
   testSaveIgnoresStaleTempFile();
   testFailedSaveKeepsOldLeaderboard();
+  testRecoversFromBackupFile();
+  testStrictLoadThrowsOnCorruptBackup();
   return check_summary();
 }

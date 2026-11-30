@@ -45,10 +45,6 @@ double contrast(Rgb a, Rgb b) {
   return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
 }
 
-// Jumlah warna yang diuji harus sama dengan jumlah enumerator ColorId (termasuk
-// sentinel kCount yang tidak diuji sebagai warna, tetapi menentukan batas loop).
-constexpr int kTestedColorCount = static_cast<int>(ColorId::kCount);
-static_assert(kTestedColorCount == static_cast<int>(ColorId::kCount));
 
 // Penyimpan skor in-memory: papan skor di tes tema tidak boleh menyentuh
 // berkas sungguhan.
