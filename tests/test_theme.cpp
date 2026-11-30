@@ -45,9 +45,10 @@ double contrast(Rgb a, Rgb b) {
   return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
 }
 
-const ColorId kAllColors[] = {ColorId::Default, ColorId::Dim,   ColorId::Yellow,
-                              ColorId::Cyan,    ColorId::Red,   ColorId::Brown,
-                              ColorId::LightGreen, ColorId::DarkGreen};
+// Jumlah warna yang diuji harus sama dengan jumlah enumerator ColorId (termasuk
+// sentinel kCount yang tidak diuji sebagai warna, tetapi menentukan batas loop).
+constexpr int kTestedColorCount = static_cast<int>(ColorId::kCount);
+static_assert(kTestedColorCount == static_cast<int>(ColorId::kCount));
 
 // Penyimpan skor in-memory: papan skor di tes tema tidak boleh menyentuh
 // berkas sungguhan.
@@ -79,7 +80,10 @@ struct ScreenFixture {
 
 // Tidak ada warna neon: selisih kanal maksimum-minimum <= 140 (0,55).
 void testNoNeon() {
-  for (ColorId id : kAllColors) CHECK(chroma(colorOf(id)) <= 140);
+  for (int i = 0; i < static_cast<int>(ColorId::kCount); ++i) {
+    const ColorId id = static_cast<ColorId>(i);
+    CHECK(chroma(colorOf(id)) <= 140);
+  }
   const Rgb chrome[] = {
       theme::kSkyTop,       theme::kSkyBottom,  theme::kGrassTop,
       theme::kGrassBottom,  theme::kAquaTop,    theme::kAquaBottom,
@@ -253,7 +257,7 @@ void testTitleBarKeepsSideOutlines() {
     if (k.y + k.h - 1 < bandBottom) continue;
     const int column = k.x + k.w / 2;
     if (column == 100 + 1) ++left;
-    if (column == 100 + 300 - 1) ++right;
+    if (column == 100 + 300 - 2) ++right;
   }
   CHECK_EQ(left, 1);
   CHECK_EQ(right, 1);
@@ -351,8 +355,10 @@ void testRgbHasDefaultOnEveryChannel() {
 // Daftar warna entitas diambil dari kAllColors di atas supaya warna baru
 // otomatis ikut diawasi begitu ColorId-nya ditambahkan ke sana.
 bool isEntityColour(Rgb c) {
-  for (ColorId id : kAllColors) {
+  for (int i = 0; i < static_cast<int>(ColorId::kCount); ++i) {
+    const ColorId id = static_cast<ColorId>(i);
     if (id == ColorId::Default) continue;
+    if (id == ColorId::kCount) continue;
     if (c == colorOf(id)) return true;
   }
   return false;

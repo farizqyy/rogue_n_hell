@@ -61,10 +61,21 @@ FileScoreStore::FileScoreStore(std::string path) : path_(std::move(path)) {}
 
 std::vector<ScoreEntry> FileScoreStore::readEntries(bool strict) {
   std::error_code ec;
-  const std::filesystem::path path(path_);
-  if (!std::filesystem::exists(path, ec)) {
+  const std::filesystem::path target(path_);
+  const std::filesystem::path backup(path_ + ".bak");
+
+  // Pilih berkas yang akan dibaca: target normal; jika target hilang (mis.
+  // akibat crash di tengah rename atomik) tapi .bak masih ada, pulihkan dari
+  // cadangan agar leaderboard lama tidak hilang.
+  std::filesystem::path path = target;
+  if (!std::filesystem::exists(target, ec)) {
     if (ec) throw ScoreFileException("Score file cannot be read: " + ec.message());
-    return {};  // belum ada skor
+    if (std::filesystem::exists(backup, ec)) {
+      if (ec) throw ScoreFileException("Score file cannot be read: " + ec.message());
+      path = backup;
+    } else {
+      return {};  // belum ada skor
+    }
   }
   if (!std::filesystem::is_regular_file(path, ec)) {
     throw ScoreFileException("Score file cannot be read.");
@@ -133,7 +144,12 @@ void FileScoreStore::save(const std::vector<ScoreEntry>& entries) {
   }
 
   std::filesystem::rename(tmp, target, ec);
-  if (!ec) return;
+  if (!ec) {
+    // Hapus .bak sisa crash lama agar tidak dibangkitkan kembali nanti.
+    std::error_code removeBackupEc;
+    std::filesystem::remove(backup, removeBackupEc);
+    return;
+  }
 
   // Rename langsung gagal. Jalur cadangan hanya untuk berkas biasa: target
   // dipindah ke .bak (bukan dihapus), lalu tmp diganti ke target. Jika itu

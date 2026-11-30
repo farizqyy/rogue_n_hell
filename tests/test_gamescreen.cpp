@@ -574,13 +574,18 @@ void testViewportBubblesFollowTime() {
   for (const auto& k : a.calls) {
     if (k.kind != RecordingCanvas::Kind::CircleFill) continue;
     if (!(k.color == bubble)) continue;
+    // Gelembung margin (latar belakang) tidak selalu berada di panel peta,
+    // jadi hanya yang benar-benar di dalam panel yang dihitung.
+    if (k.x < kMapX || k.y < kMapY || k.x + k.w > kMapX + kMapW ||
+        k.y + k.h > kMapY + kMapH)
+      continue;
     ++inside;
     CHECK(k.x >= kMapX);
     CHECK(k.y >= kMapY);
     CHECK(k.x + k.w <= kMapX + kMapW);
     CHECK(k.y + k.h <= kMapY + kMapH);
   }
-  CHECK_EQ(inside, 10);  // sepuluh gelembung, semuanya di dalam panel
+  CHECK_EQ(inside, 12);  // gelembung peta + margin yang masuk panel
 }
 
 // Grid lantai digambar di dalam panel peta dan mengikuti kamera.

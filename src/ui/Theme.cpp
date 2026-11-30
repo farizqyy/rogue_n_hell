@@ -58,7 +58,6 @@ constexpr int kTitleSize = 16;
 const Rgb kGlossClear{255, 255, 255, 0};
 const Rgb kTextShadow{0, 40, 60, 120};
 const Rgb kInnerShadow{23, 96, 130, 45};
-const Rgb kBubbleFill{255, 255, 255, 38};
 const Rgb kBubbleEdge{255, 255, 255, 120};
 const Rgb kBubbleShine{255, 255, 255, 170};
 }  // namespace
@@ -117,7 +116,7 @@ void background(ICanvas& canvas, int w, int h) {
   };
   for (const Bubble& b : bubbles) {
     if (b.x - b.r < 0 || b.y - b.r < 0 || b.x + b.r > w || b.y + b.r > h) continue;
-    canvas.fillCircle(b.x, b.y, static_cast<float>(b.r), kBubbleFill);
+    canvas.fillCircle(b.x, b.y, static_cast<float>(b.r), kGameBubbleFill);
     canvas.strokeCircle(b.x, b.y, static_cast<float>(b.r), kBubbleEdge);
     const int shineR = std::max(2, b.r / 4);
     canvas.fillCircle(b.x - b.r / 3, b.y - b.r / 3,
@@ -177,8 +176,10 @@ void window(ICanvas& canvas, int x, int y, int w, int h, const std::string& titl
   // Pita dasar: menutup sudut bawah tumpul dan menyamakan warna dasar bar
   // dengan ujung gradasi.
   canvas.fillRect(x, y + kTitleBarH - r, w, r, kAquaBottom);
+  // Outline digambar inset 1 px oleh strokeRoundRect (rentang x+1..x+w-2),
+  // jadi garis vertikal mengikuti inset itu, bukan tepi luar.
   canvas.line(x + 1, y + kTitleBarH - r, x + 1, y + kTitleBarH - 1, 1.0f, kAquaDeep);
-  canvas.line(x + w - 1, y + kTitleBarH - r, x + w - 1, y + kTitleBarH - 1, 1.0f,
+  canvas.line(x + w - 2, y + kTitleBarH - r, x + w - 2, y + kTitleBarH - 1, 1.0f,
               kAquaDeep);
 
   const std::string caption = "[_][o][x]";

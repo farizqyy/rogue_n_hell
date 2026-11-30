@@ -24,6 +24,7 @@ Rgb colorOf(ColorId id) {
     case ColorId::DarkGreen:
       return {155, 223, 123};  // #9BDF7B limau (zona aman)
     case ColorId::Default:
+    case ColorId::kCount:
       break;
   }
   return {15, 59, 87};  // #0F3B57 tinta samudra

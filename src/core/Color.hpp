@@ -13,7 +13,8 @@ enum class ColorId {
   Red,         // peluru
   Brown,       // Pet Rock
   LightGreen,  // peti
-  DarkGreen    // lantai zona aman (latar hijau, glyph ' ')
+  DarkGreen,   // lantai zona aman (latar hijau, glyph ' ')
+  kCount       // sentinel: BUKAN warna, hanya jumlah nilai ColorId
 };
 
 }  // namespace rogue
