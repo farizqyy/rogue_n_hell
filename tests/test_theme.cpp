@@ -2,11 +2,26 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "RecordingCanvas.hpp"
 #include "check.hpp"
+#include "controller/GameController.hpp"
+#include "controller/ScoreService.hpp"
+#include "core/Achievement.hpp"
+#include "core/IScoreStore.hpp"
+#include "core/Rng.hpp"
+#include "core/ScoreBoard.hpp"
+#include "core/StatsTracker.hpp"
+#include "ui/AppContext.hpp"
+#include "ui/GameOverScreen.hpp"
+#include "ui/GameScreen.hpp"
+#include "ui/LeaderboardScreen.hpp"
+#include "ui/MenuScreen.hpp"
 #include "ui/Palette.hpp"
+#include "ui/ScreenManager.hpp"
 #include "ui/Theme.hpp"
 
 using namespace rogue;
@@ -33,6 +48,34 @@ double contrast(Rgb a, Rgb b) {
 const ColorId kAllColors[] = {ColorId::Default, ColorId::Dim,   ColorId::Yellow,
                               ColorId::Cyan,    ColorId::Red,   ColorId::Brown,
                               ColorId::LightGreen, ColorId::DarkGreen};
+
+// Penyimpan skor in-memory: papan skor di tes tema tidak boleh menyentuh
+// berkas sungguhan.
+class MemoryStore : public IScoreStore {
+ public:
+  std::vector<ScoreEntry> load() override { return data; }
+  void save(const std::vector<ScoreEntry>& entries) override { data = entries; }
+  std::vector<ScoreEntry> data;
+};
+
+// Konteks untuk merender keempat layar nyata.
+struct ScreenFixture {
+  GameController controller;
+  MemoryStore store;
+  ScoreBoard board{store};
+  Rng rng{1};
+  ScoreService scores{board, rng};
+  StatsTracker stats;
+  std::vector<std::unique_ptr<Achievement>> achievements;
+  ScreenManager screens;
+  AppContext context{controller, board, scores, screens, stats, achievements,
+                     "", Difficulty::Normal, {}, ""};
+
+  ScreenFixture() {
+    // Layar game dan layar akhir butuh run yang sudah berjalan.
+    controller.startRun("Tester", "7", Difficulty::Mudah);
+  }
+};
 
 // Tidak ada warna neon: selisih kanal maksimum-minimum <= 140 (0,55).
 void testNoNeon() {
@@ -65,13 +108,16 @@ void testTextContrast() {
   CHECK(contrast(theme::kTextDanger, theme::kSilver) >= 4.5);
   CHECK(contrast(theme::kTextAccent, theme::kSilver) >= 4.5);
   CHECK(contrast(theme::kTitleText, theme::kAquaBottom) >= 3.0);
-  // Teks judul (y 5..21 dari bar 26 px) berada di tengah gradasi, bukan di dasarnya:
-  // uji warna paling terang di zona itu (t = 5/26 ~ 0,2), lalu komposit kilau
+  // Teks judul (y 5..21 dari bar 26 px) berada di dalam gradasi dalam bar,
+  // yang kini setinggi kTitleBarH - kPanelRadius = 18 baris (bukan 26).
+  // Baris pertama teks ada di baris ke-5 dari gradasi itu, jadi warna dasar
+  // paling terang di zona teks diambil pada t = 5/18, lalu komposit kilau
   // kTitleShine yang menutup baris teks. Ini meniru lapisan gloss sebenarnya.
+  const double t = 5.0 / 18.0;
   const Rgb baseUnderText{
-      static_cast<std::uint8_t>(theme::kAquaTop.r + (theme::kAquaBottom.r - theme::kAquaTop.r) * 0.2),
-      static_cast<std::uint8_t>(theme::kAquaTop.g + (theme::kAquaBottom.g - theme::kAquaTop.g) * 0.2),
-      static_cast<std::uint8_t>(theme::kAquaTop.b + (theme::kAquaBottom.b - theme::kAquaTop.b) * 0.2)};
+      static_cast<std::uint8_t>(theme::kAquaTop.r + (theme::kAquaBottom.r - theme::kAquaTop.r) * t),
+      static_cast<std::uint8_t>(theme::kAquaTop.g + (theme::kAquaBottom.g - theme::kAquaTop.g) * t),
+      static_cast<std::uint8_t>(theme::kAquaTop.b + (theme::kAquaBottom.b - theme::kAquaTop.b) * t)};
   const float gloss = static_cast<float>(theme::kTitleGlossAlpha) / 255.0f;
   const auto over = [gloss](std::uint8_t base, std::uint8_t shine) {
     return static_cast<std::uint8_t>(std::lround(
@@ -141,7 +187,8 @@ void testWindow() {
 
   bool bar = false;
   for (const auto& k : c.calls)
-    if (k.kind == RecordingCanvas::Kind::Gradient && k.y == 50 && k.h == theme::kTitleBarH &&
+    if (k.kind == RecordingCanvas::Kind::Gradient && k.y == 50 &&
+        k.h == theme::kTitleBarH - theme::kPanelRadius &&
         k.color == theme::kAquaTop && k.color2 == theme::kAquaBottom && k.x >= 100 &&
         k.x + k.w <= 400)
       bar = true;
@@ -158,6 +205,110 @@ void testWindow() {
   RecordingCanvas narrow;
   theme::window(narrow, 0, 0, 120, 100, std::string(40, 'J'));
   CHECK(narrow.allInside(120, 100));
+}
+
+// Title bar: sudut bawah siku. Pita bawah harus melintang penuh, bukan
+// hanya di tengah, supaya sudut bawah bar bukan tumpul.
+void testTitleBarHasSquareBottomCorners() {
+  RecordingCanvas c;
+  theme::window(c, 100, 50, 300, 200, "Status");
+  bool band = false;
+  for (const auto& k : c.calls)
+    if (k.kind == RecordingCanvas::Kind::Fill &&
+        k.x == 100 && k.w == 300 &&
+        k.y == 50 + theme::kTitleBarH - theme::kPanelRadius &&
+        k.h == theme::kPanelRadius && k.color == theme::kAquaBottom)
+      band = true;
+  CHECK(band);
+}
+
+// Kilau tombol tidak boleh keluar dari pil: tidak ada gradien yang mulai
+// kurang dari radius dari tepi kiri, dan specular tidak lebih lebar dari
+// permukaan.
+void testGlossStaysInsidePill() {
+  RecordingCanvas c;
+  theme::button(c, 10, 10, 140, 40, "Start", 20, true);
+  for (const auto& k : c.calls) {
+    if (k.kind != RecordingCanvas::Kind::Gradient) continue;
+    CHECK(k.x >= 10 + 20 - 1);   // radius pil = h/2 = 20
+    CHECK(k.x + k.w <= 10 + 140 - 19);
+  }
+  // Kilau specular juga tidak boleh melewati siluet pil.
+  for (const auto& k : c.calls) {
+    if (k.kind != RecordingCanvas::Kind::RoundFill) continue;
+    if (!(k.color == theme::kSpecular)) continue;
+    CHECK(k.x >= 10);
+    CHECK(k.x + k.w <= 10 + 140);
+  }
+}
+
+// Label tombol disabled harus terbaca: kTextDisabled di atas kSilver >= 4,5.
+void testDisabledButtonLabelReadable() {
+  CHECK(contrast(theme::kTextDisabled, theme::kSilver) >= 4.5);
+  // Tombol disabled benar-benar memakai token itu, bukan kEdge (2,0:1).
+  RecordingCanvas c;
+  theme::button(c, 10, 10, 140, 40, "Start", 20, false, false);
+  bool found = false;
+  for (const auto& t : c.texts())
+    if (t.text == "Start") {
+      found = true;
+      CHECK(t.color == theme::kTextDisabled);
+    }
+  CHECK(found);
+}
+
+// Rgb punya default di setiap kanal (alpha 255, bukan 0).
+void testRgbHasDefaultOnEveryChannel() {
+  const Rgb c;
+  CHECK_EQ(static_cast<int>(c.r), 0);
+  CHECK_EQ(static_cast<int>(c.g), 0);
+  CHECK_EQ(static_cast<int>(c.b), 0);
+  CHECK_EQ(static_cast<int>(c.a), 255);
+}
+
+// Warna entitas (Dim/Red/Yellow) hanya boleh muncul pada glyph yang
+// memang entitas: petak peta, Pet Rock, pemain, dan legenda.
+bool isEntityColour(Rgb c) {
+  return c == colorOf(ColorId::Dim) || c == colorOf(ColorId::Red) ||
+         c == colorOf(ColorId::Yellow);
+}
+
+// Glyph yang diizinkan memakai warna entitas: '@' pemain, 'o' Pet Rock,
+// 'C' peti, '>' tangga, '*' peluru. Semuanya satu karakter.
+bool isPermittedEntityGlyph(const std::string& text) {
+  if (text.size() != 1) return false;
+  const char g = text[0];
+  return g == '@' || g == 'o' || g == 'C' || g == '>' || g == '*';
+}
+
+// Guard: label UI di keempat layar tidak boleh memakai warna entitas.
+// Entity colour hanya boleh untuk glyph peta, Pet Rock, pemain, dan legenda.
+void testUiTextNeverUsesEntityColour() {
+  ScreenFixture fx;
+  RecordingCanvas menu, game, over, board;
+  MenuScreen menuScreen(fx.context);
+  menuScreen.draw(menu);
+  GameScreen gameScreen(fx.context);
+  gameScreen.draw(game);
+  GameOverScreen overScreen(fx.context);
+  overScreen.draw(over);
+  LeaderboardScreen boardScreen(fx.context);
+  boardScreen.draw(board);
+
+  int entityTexts = 0;
+  const RecordingCanvas* screens[] = {&menu, &game, &over, &board};
+  for (const RecordingCanvas* c : screens) {
+    // Setiap layar harus punya teks, kalau tidak pemindaiannya vakum.
+    CHECK(!c->texts().empty());
+    for (const auto& t : c->texts()) {
+      if (!isEntityColour(t.color)) continue;
+      ++entityTexts;
+      CHECK(isPermittedEntityGlyph(t.text));
+    }
+  }
+  // Pemeriksaan tidak boleh vakum: glyph legenda memang memakai warna
+  // entitas, jadi harusnya ada setidaknya satu.
+  CHECK(entityTexts > 0);
 }
 
 void testButton() {
@@ -206,6 +357,11 @@ int main() {
   testEntitiesDistinct();
   testBackground();
   testWindow();
+  testTitleBarHasSquareBottomCorners();
+  testGlossStaysInsidePill();
+  testDisabledButtonLabelReadable();
+  testRgbHasDefaultOnEveryChannel();
+  testUiTextNeverUsesEntityColour();
   testButton();
   testHelpers();
   testFitNeverOverflows();

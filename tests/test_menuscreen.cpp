@@ -433,6 +433,23 @@ void testNoticeShownOnce() {
   CHECK(fx.context.notice.empty());
 }
 
+// Label tombol Start yang tidak aktif harus terbaca: kTextDisabled di atas
+// kSilver >= 4,5:1 (sebelumnya kEdge hanya 2,0:1).
+void testDisabledStartLabelIsReadable() {
+  Fixture fx;
+  MenuScreen menu(fx.context);
+  menu.update(typed("ab"));  // nama terpendek -> tombol Start nonaktif
+  const RecordingCanvas canvas = render(menu);
+  bool found = false;
+  for (const auto& t : canvas.texts()) {
+    if (t.text != "Start") continue;
+    found = true;
+    CHECK(t.color == theme::kTextDisabled);
+  }
+  CHECK(found);
+  CHECK(canvas.allInside(kW, kH));
+}
+
 }  // namespace
 
 int main() {
@@ -457,5 +474,6 @@ int main() {
   testRejectedCharDoesNotRevealValidationError();
   testSystemMessageShownInsteadOfValidationError();
   testNoticeShownOnce();
+  testDisabledStartLabelIsReadable();
   return check_summary();
 }

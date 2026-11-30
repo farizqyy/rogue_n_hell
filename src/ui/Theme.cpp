@@ -28,8 +28,12 @@ const Rgb kInk{15, 59, 87};              // #0F3B57
 const Rgb kShadow{10, 60, 90, 45};
 const Rgb kSpecular{255, 255, 255, 210};
 
-// Token teks UI: kTextMuted/kTextDanger/kTextAccent >= 4,5:1 di atas kGlass
-// dan kSilver; kTextDisabled 4,8:1 di kSilver.
+// Token teks UI, terpisah dari warna entitas (lihat ui/Palette.hpp).
+// Jaminan kontras per permukaan:
+//   - kTextMuted/kTextDanger/kTextAccent >= 4,5:1 di atas kGlass (kaca);
+//   - kTextDanger/kTextAccent juga >= 4,5:1 di atas kSilver (muka tombol),
+//     kTextMuted hanya 4,06:1 di kSilver jadi jangan dipakai di atas perak;
+//   - kTextDisabled >= 4,5:1 di kSilver (label tombol nonaktif).
 const Rgb kTextMuted{85, 113, 131};     // #557183 teks redup
 const Rgb kTextDanger{168, 66, 57};     // #A84239 pesan galat
 const Rgb kTextAccent{125, 97, 13};     // #7D610D label aksen
@@ -147,21 +151,27 @@ void window(ICanvas& canvas, int x, int y, int w, int h, const std::string& titl
 
   const int r = kPanelRadius;
   const float radius = static_cast<float>(r);
+  // Bar judul: sudut atas tumpul, sudut bawah siku. Pita dasar gelap melintang
+  // penuh di baris bawah sehingga bar menyatu ke body panel.
   canvas.fillRoundRect(x, y, w, kTitleBarH, radius, kAquaTop);
 
   const int innerX = x + r;
   const int innerW = w - 2 * r;
   if (innerW > 0) {
-    canvas.gradientRect(innerX, y, innerW, kTitleBarH, kAquaTop, kAquaBottom);
+    canvas.gradientRect(innerX, y, innerW, kTitleBarH - r, kAquaTop, kAquaBottom);
     canvas.gradientRect(innerX, y + 1, innerW, kTitleBarH / 2,
                         Rgb{kTitleShine.r, kTitleShine.g, kTitleShine.b,
                             static_cast<std::uint8_t>(kTitleGlossAlpha)},
                         kGlossClear);
     canvas.fillRoundRect(innerX, y + 1, innerW, 2, 1.0f, kSpecular);
-    canvas.line(innerX, y + kTitleBarH - 1, innerX + innerW,
-                y + kTitleBarH - 1, 1.0f, kAquaDeep);
   }
   canvas.strokeRoundRect(x, y, w, kTitleBarH, radius, kAquaDeep);
+  // Pita dasar: menutup sudut bawah tumpul dan menyamakan warna dasar bar
+  // dengan ujung gradasi.
+  canvas.fillRect(x, y + kTitleBarH - r, w, r, kAquaBottom);
+  canvas.line(x + 1, y + kTitleBarH - r, x + 1, y + kTitleBarH - 1, 1.0f, kAquaDeep);
+  canvas.line(x + w - 1, y + kTitleBarH - r, x + w - 1, y + kTitleBarH - 1, 1.0f,
+              kAquaDeep);
 
   const std::string caption = "[_][o][x]";
   const int capW = canvas.textWidth(caption, kCaptionSize);
@@ -180,16 +190,26 @@ void window(ICanvas& canvas, int x, int y, int w, int h, const std::string& titl
 
 void gloss(ICanvas& canvas, int x, int y, int w, int h, Rgb face) {
   if (w <= 8 || h <= 4) return;
+  // Kilau mengikuti pil: sisakan radius di kedua sisi supaya tidak ada
+  // bahu terang di luar silhouette.
+  const float radius = std::min(static_cast<float>(h) / 2.0f,
+                                static_cast<float>(w) / 2.0f);
+  const int inset = std::max(1, static_cast<int>(std::lround(radius)));
+  const int innerW = w - 2 * inset;
+  if (innerW <= 0) return;
   const int topH = std::max(1, (h - 2) / 2);
-  canvas.gradientRect(x + 2, y + 1, w - 4, topH, lighten(face, 0.55f), face);
+  canvas.gradientRect(x + inset, y + 1, innerW, topH, lighten(face, 0.55f), face);
 
   const int bottomY = y + 1 + topH;
   const int bottomH = h - 2 - topH;
   if (bottomH > 0) {
-    canvas.gradientRect(x + 2, bottomY, w - 4, bottomH, darken(face, 0.18f),
+    canvas.gradientRect(x + inset, bottomY, innerW, bottomH, darken(face, 0.18f),
                         lighten(face, 0.28f));
   }
-  canvas.fillRoundRect(x + 4, y + 1, w - 8, 2, 1.0f, kSpecular);
+  const int shineW = innerW - 2 * inset;
+  if (shineW > 0) {
+    canvas.fillRoundRect(x + 2 * inset, y + 1, shineW, 2, 1.0f, kSpecular);
+  }
 }
 
 void button(ICanvas& canvas, int x, int y, int w, int h, const std::string& label,
@@ -204,12 +224,14 @@ void button(ICanvas& canvas, int x, int y, int w, int h, const std::string& labe
   canvas.fillRoundRect(x + 2, y + 3, w, h, radius, kShadow);
   canvas.fillRoundRect(x, y, w, h, radius, face);
   if (enabled) gloss(canvas, x, y, w, h, face);
-  canvas.strokeRoundRect(x, y, w, h, radius, enabled ? kSilverDark : kEdge);
+  // Outline sama untuk aktif dan nonaktif: siluet tombol tetap terlihat,
+  // pembeda utama tombol nonaktif ada pada warna labelnya.
+  canvas.strokeRoundRect(x, y, w, h, radius, kSilverDark);
 
   const std::string shown = fit(canvas, label, size, w - 8);
   const int tw = canvas.textWidth(shown, size);
   canvas.text(shown, x + (w - tw) / 2, y + (h - size) / 2, size,
-              enabled ? kInk : kEdge);
+              enabled ? kInk : kTextDisabled);
 }
 
 }  // namespace theme

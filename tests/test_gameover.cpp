@@ -235,7 +235,10 @@ void testThemedLook() {
     if (c.kind == RecordingCanvas::Kind::RoundFill &&
         (c.color == theme::kSilver || c.color == theme::kLeaf))
       ++buttons;
-    if (c.kind == RecordingCanvas::Kind::Gradient && c.h == theme::kTitleBarH &&
+    // Gradasi dalam title bar setinggi kTitleBarH - kPanelRadius; baris
+    // paling bawah dipakai pita dasar.
+    if (c.kind == RecordingCanvas::Kind::Gradient &&
+        c.h == theme::kTitleBarH - theme::kPanelRadius &&
         c.color == theme::kAquaTop && c.color2 == theme::kAquaBottom)
       ++bars;
   }
